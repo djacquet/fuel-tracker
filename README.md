@@ -1,2 +1,39 @@
 # fuel-tracker
 a React + TypeScript dashboard for years of GasBuddy fill-up logs. It charts price, MPG and spending per vehicle, and includes an AI agent that answers questions about the data and audits imports. Built with ASP.NET Core, PostgreSQL, Firebase Auth and AppSync. Try it without signing up in demo mode.
+
+## Run it locally
+
+You need Docker, the .NET 10 SDK, Node 24, and a Firebase project with Anonymous and Google sign-in enabled.
+
+1. **Database password:** copy `.env.example` to `.env` and set a password.
+2. **Web settings:** copy `web/.env.example` to `web/.env.local` and fill in your Firebase values.
+3. **API settings:** set `Firebase:ProjectId` in `api/src/FuelTracker.Api/appsettings.json`, then store the connection string:
+
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:FuelTracker" "Host=localhost;Database=fuel_tracker;Username=fuel_tracker;Password=<password>" --project api/src/FuelTracker.Api
+   ```
+
+4. **Database:** start it and apply migrations.
+
+   ```powershell
+   docker compose up -d --wait
+   cd api
+   dotnet tool restore
+   dotnet ef database update -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api
+   ```
+
+5. **Apps:** run each in its own terminal, or use the **Everything** run configuration in Rider.
+
+   ```powershell
+   cd api; dotnet run --project src/FuelTracker.Api
+   cd web; npm install; npm run dev
+   ```
+
+Open http://localhost:5173.
+
+## Tests
+
+```powershell
+cd api; dotnet test
+cd web; npm test
+```
