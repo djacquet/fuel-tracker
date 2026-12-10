@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\FuelTracker.Domain\FuelTracker.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
