@@ -1,0 +1,24 @@
+# Set firebaseApiKey in http-client.private.env.json (gitignored).
+
+### 1. Create a temporary anonymous user
+POST https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "returnSecureToken": true }
+
+> {%
+  client.global.set("idToken", response.body.idToken);
+%}
+
+### 2. Who am I
+GET {{apiHost}}/me
+Authorization: Bearer {{idToken}}
+
+### 3. Without a token: expect 401
+GET {{apiHost}}/me
+
+### 4. Delete the temporary user
+POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "idToken": "{{idToken}}" }

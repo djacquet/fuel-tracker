@@ -449,5 +449,7 @@ mobile/android/local.properties
 mobile/android/key.properties
 
 # IDEs and OS
-.idea/
+**/.idea/*
+!**/.idea/runConfigurations/
+http-client.private.env.json
 .DS_Store

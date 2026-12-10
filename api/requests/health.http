@@ -1,0 +1,2 @@
+### Health check, no token needed
+GET {{apiHost}}/health

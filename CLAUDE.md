@@ -43,9 +43,13 @@ Fill these in as each piece is created, and keep them current.
 
 - Web dev server: `cd web && npm run dev`
 - Web tests: `cd web && npm test`
+- Web lint and build: `cd web && npm run lint && npm run build`
+- Local database: `docker compose up -d --wait` (needs `.env`, see `.env.example`)
 - API run: `cd api && dotnet run --project src/FuelTracker.Api`
 - API tests: `cd api && dotnet test`
+- First-time tools: `cd api && dotnet tool restore`
 - New migration: `cd api && dotnet ef migrations add <Name> -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api`
+- Apply migrations: `cd api && dotnet ef database update -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api`
 
 ## Tooling
 

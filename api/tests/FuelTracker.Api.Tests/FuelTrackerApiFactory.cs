@@ -12,6 +12,7 @@ namespace FuelTracker.Api.Tests;
 
 public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
 {
+    public const string AllowedOrigin = "https://app.example";
     public const string ProjectId = "test-project";
 
     private readonly RsaSecurityKey _signingKey = new(RSA.Create(2048)) { KeyId = "test-key" };
@@ -44,6 +45,7 @@ public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
         builder.UseSetting("Firebase:ProjectId", ProjectId);
 
         builder.ConfigureTestServices(services =>
