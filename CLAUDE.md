@@ -47,6 +47,15 @@ Fill these in as each piece is created, and keep them current.
 - API tests: `cd api && dotnet test`
 - New migration: `cd api && dotnet ef migrations add <Name> -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api`
 
+## Tooling
+
+- The developer uses JetBrains Rider for web/, api/ and db/ (Android Studio for mobile/ later).
+- .gitignore: ignore `.idea/` except shared run configurations; commit `.run/*.run.xml`.
+- Create a shared compound run configuration in `.run/` that starts Postgres (docker compose),
+  the API and the Vite dev server together.
+- For each API endpoint, add an example request to `api/requests/*.http` (JetBrains HTTP
+  Client format, with a `http-client.env.json` for local and deployed hosts; no secrets).
+
 ## Rules
 
 Security
