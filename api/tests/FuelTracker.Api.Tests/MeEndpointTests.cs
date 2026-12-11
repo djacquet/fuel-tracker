@@ -46,6 +46,10 @@ public class MeEndpointTests(FuelTrackerApiFactory factory) : IClassFixture<Fuel
     public async Task Me_rejects_a_token_without_firebase_claims() =>
         await AssertUnauthorizedAsync(factory.CreateToken("uid-1", signInProvider: null));
 
+    [Fact]
+    public async Task Me_rejects_the_reserved_demo_uid() =>
+        await AssertUnauthorizedAsync(factory.CreateToken("demo", "google.com"));
+
     private async Task AssertUnauthorizedAsync(string? token)
     {
         HttpResponseMessage response = await GetMeAsync(token);

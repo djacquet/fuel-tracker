@@ -1,0 +1,141 @@
+# Set firebaseApiKey in http-client.private.env.json (gitignored).
+# Needs the Email/Password provider enabled in Firebase Auth.
+# Deleting the Firebase user in step 6 leaves its rows in the database; there is no delete-my-data endpoint yet.
+# Every property of each row and mapping must be present; send null for the optional ones.
+
+### 1. Create a temporary email user (signed-in, so it may write)
+POST https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{
+  "email": "http-client-{{$random.uuid}}@example.com",
+  "password": "{{$random.alphanumeric(24)}}",
+  "returnSecureToken": true
+}
+
+> {%
+  client.global.set("userToken", response.body.idToken);
+%}
+
+### 2. Import two fill-ups (the client parses the CSV and sends typed rows)
+POST {{apiHost}}/imports
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "rows": [
+    {
+      "file": "example.csv",
+      "rowNumber": 2,
+      "date": "2024-09-07",
+      "vehicle": "2019 Honda NC750X",
+      "location": "Sinclair",
+      "stationLink": "https://www.gasbuddy.com/station/87591",
+      "address": "100 Example St",
+      "city": "Springfield",
+      "state": "UT",
+      "totalCost": 8.26,
+      "currency": "USD",
+      "fuelType": "UNL88",
+      "quantity": 1.967,
+      "unit": "gallons",
+      "unitPrice": 4.20,
+      "odometer": 2031,
+      "fuelEconomy": "72.6",
+      "fuelEconomyUnit": "MPG",
+      "isFull": true,
+      "notes": null
+    },
+    {
+      "file": "example.csv",
+      "rowNumber": 3,
+      "date": "2023-08-19",
+      "vehicle": "2019 Honda NC750X",
+      "location": "Maverik",
+      "stationLink": "https://www.gasbuddy.com/station/192777",
+      "address": "200 Example Ave",
+      "city": "Springfield",
+      "state": "UT",
+      "totalCost": 13.43,
+      "currency": "USD",
+      "fuelType": "UNL88",
+      "quantity": 2.965,
+      "unit": "gallons",
+      "unitPrice": 4.53,
+      "odometer": 1888,
+      "fuelEconomy": "missingPrevious",
+      "fuelEconomyUnit": null,
+      "isFull": true,
+      "notes": null
+    }
+  ],
+  "vehicles": [
+    { "name": "2019 Honda NC750X", "vehicleId": null, "type": "motorcycle" }
+  ]
+}
+
+### 3. The same import again: every row comes back as a duplicate
+POST {{apiHost}}/imports
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "rows": [
+    {
+      "file": "example.csv",
+      "rowNumber": 2,
+      "date": "2024-09-07",
+      "vehicle": "2019 Honda NC750X",
+      "location": "Sinclair",
+      "stationLink": "https://www.gasbuddy.com/station/87591",
+      "address": "100 Example St",
+      "city": "Springfield",
+      "state": "UT",
+      "totalCost": 8.26,
+      "currency": "USD",
+      "fuelType": "UNL88",
+      "quantity": 1.967,
+      "unit": "gallons",
+      "unitPrice": 4.20,
+      "odometer": 2031,
+      "fuelEconomy": "72.6",
+      "fuelEconomyUnit": "MPG",
+      "isFull": true,
+      "notes": null
+    }
+  ],
+  "vehicles": []
+}
+
+### 4. This user's vehicles (not the demo garage)
+GET {{apiHost}}/vehicles
+Authorization: Bearer {{userToken}}
+
+### 5. Anonymous callers cannot import: expect 403
+POST https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "returnSecureToken": true }
+
+> {%
+  client.global.set("anonymousToken", response.body.idToken);
+%}
+
+###
+POST {{apiHost}}/imports
+Authorization: Bearer {{anonymousToken}}
+Content-Type: application/json
+
+{ "rows": [], "vehicles": [] }
+
+### 6. Delete both temporary users
+POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "idToken": "{{userToken}}" }
+
+###
+POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "idToken": "{{anonymousToken}}" }

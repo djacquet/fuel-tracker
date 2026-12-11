@@ -17,6 +17,9 @@ public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
 
     private readonly RsaSecurityKey _signingKey = new(RSA.Create(2048)) { KeyId = "test-key" };
 
+    /// <summary>Set by <see cref="DatabaseFixture"/>; without it the API has no database.</summary>
+    public string? ConnectionString { get; init; }
+
     public string CreateToken(
         string uid,
         string? signInProvider,
@@ -47,6 +50,10 @@ public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
         builder.UseSetting("Firebase:ProjectId", ProjectId);
+        if (ConnectionString is not null)
+        {
+            builder.UseSetting("ConnectionStrings:FuelTracker", ConnectionString);
+        }
 
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
