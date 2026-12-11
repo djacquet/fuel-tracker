@@ -7,5 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FuelTracker.Api.Tests/FuelTracker.Api.Tests.csproj" />
+    <Project Path="tests/FuelTracker.Domain.Tests/FuelTracker.Domain.Tests.csproj" />
+    <Project Path="tests/FuelTracker.Infrastructure.Tests/FuelTracker.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>

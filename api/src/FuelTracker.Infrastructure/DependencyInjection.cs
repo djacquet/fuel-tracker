@@ -1,3 +1,5 @@
+using FuelTracker.Infrastructure.Import;
+using FuelTracker.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +11,15 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<FuelTrackerDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("FuelTracker")));
+            options.UseNpgsql(configuration.GetConnectionString("FuelTracker")).UseSnakeCaseNamingConvention());
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<DemoSeeder>();
+        services.AddScoped<FillupRepository>();
+        services.AddScoped<ImportService>();
+        services.AddScoped<StationRepository>();
+        services.AddScoped<UserRepository>();
+        services.AddScoped<VehicleRepository>();
 
         return services;
     }

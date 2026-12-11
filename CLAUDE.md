@@ -50,6 +50,8 @@ Fill these in as each piece is created, and keep them current.
 - First-time tools: `cd api && dotnet tool restore`
 - New migration: `cd api && dotnet ef migrations add <Name> -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api`
 - Apply migrations: `cd api && dotnet ef database update -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api`
+- Build demo data from raw exports in `db/raw/` (gitignored): `pwsh db/anonymize.ps1`
+- Seed the demo garage from `db/demo/`: `cd api && dotnet run --project src/FuelTracker.Api -- seed-demo`
 
 ## Tooling
 

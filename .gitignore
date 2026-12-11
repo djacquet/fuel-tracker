@@ -453,3 +453,6 @@ mobile/android/key.properties
 !**/.idea/runConfigurations/
 http-client.private.env.json
 .DS_Store
+
+# Raw GasBuddy exports and anonymizer settings (private)
+db/raw/
