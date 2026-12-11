@@ -31,6 +31,12 @@ You need Docker, the .NET 10 SDK, Node 24, and a Firebase project with Anonymous
 
 Open http://localhost:5173.
 
+## Import your fill-ups
+
+Export your fuel logs from the GasBuddy app one year at a time (Settings → Profile Settings → Vehicle & Driving Data → Export Fuel). Sign in, choose **Import CSV** on the dashboard, and pick the files. The browser reads them, you choose where each vehicle's fill-ups go, preview the rows, and the API checks and stores them. Importing the same file again skips the rows that are already there.
+
+To try it without your own data, use `db/samples/mileage-import.csv`. Demo mode is read-only and has no import.
+
 ## Tests
 
 ```powershell
