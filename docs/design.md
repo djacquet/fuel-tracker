@@ -224,13 +224,14 @@ The LLM key and database connection string never reach the browser, and the API,
 Ship a deployed demo after milestone 3, so there is a link for applications early; the agent comes after the charts work.
 
 1. **Skeleton:** Vite + React + TS on Cloudflare Pages at `fuel.jacquets.com`; ASP.NET Core API on Cloud Run with `/health`; Neon project; Firebase Auth with anonymous and Google sign-in; Crashlytics in the web app; GitHub Actions running lint and tests.
+   * **1b. Theme:** light and dark mode in Seahawks colors (light is the away white uniform, dark is the all-navy home), with a Light / Dark / System switch.
 2. **Data:** EF Core schema and migrations, authorization with integration tests, the GasBuddy CSV importer, demo seed script.
 3. **Dashboard:** filter bar, the four requested charts, KPI tiles. Deploy and add the link to the résumé.
 4. **Depth:** monthly spend, cost per mile, station comparison, fill-ups table, stations screen, vehicle detail.
 5. **Real-time:** AppSync Events namespace, per-user channel authorization, import progress and `fillup.changed` events.
 6. **Agent, ask mode:** agent endpoint in the API, read-only tools, chat panel with streamed answers, inline chart specs, rate limits.
 7. **Agent, import auditor:** `propose\\\_fix`, live proposals with approve/reject, run logging, the eval set in CI.
-8. **Polish:** README with screenshots and the architecture diagram, short demo video, accessibility pass, dark mode.
+8. **Polish:** README with screenshots and the architecture diagram, short demo video, accessibility pass.
 9. **Flutter app:** see Phase 2 below.
 
 ## Phase 2: Flutter app
