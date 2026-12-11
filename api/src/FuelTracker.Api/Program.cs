@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FuelTracker.Api.Auth;
 using FuelTracker.Api.Endpoints;
 using FuelTracker.Infrastructure;
@@ -11,6 +13,12 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddFirebaseAuth(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+    options.SerializerOptions.RespectNullableAnnotations = true;
+    options.SerializerOptions.RespectRequiredConstructorParameters = true;
+});
 
 WebApplication app = builder.Build();
 
@@ -27,6 +35,10 @@ app.UseAuthorization();
 
 app.MapHealthEndpoints();
 app.MapMeEndpoints();
+app.MapVehicleEndpoints();
+app.MapStationEndpoints();
+app.MapFillupEndpoints();
+app.MapImportEndpoints();
 
 app.Run();
 

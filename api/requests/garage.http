@@ -1,0 +1,47 @@
+# Set firebaseApiKey in http-client.private.env.json (gitignored).
+# Anonymous callers read the demo garage; run seed-demo first so it has data.
+
+### 1. Create a temporary anonymous user
+POST https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "returnSecureToken": true }
+
+> {%
+  client.global.set("idToken", response.body.idToken);
+%}
+
+### 2. Vehicles
+GET {{apiHost}}/vehicles
+Authorization: Bearer {{idToken}}
+
+> {%
+  if (response.body.length > 0) {
+    client.global.set("vehicleId", response.body[0].id);
+  }
+%}
+
+### 3. Stations
+GET {{apiHost}}/stations
+Authorization: Bearer {{idToken}}
+
+### 4. All fill-ups
+GET {{apiHost}}/fillups
+Authorization: Bearer {{idToken}}
+
+### 5. One vehicle's fill-ups in a date range (dates are inclusive)
+GET {{apiHost}}/fillups?vehicleId={{vehicleId}}&from=2023-01-01&to=2023-12-31
+Authorization: Bearer {{idToken}}
+
+### 6. from after to: expect 400
+GET {{apiHost}}/fillups?from=2024-01-02&to=2024-01-01
+Authorization: Bearer {{idToken}}
+
+### 7. Without a token: expect 401
+GET {{apiHost}}/vehicles
+
+### 8. Delete the temporary user
+POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "idToken": "{{idToken}}" }
