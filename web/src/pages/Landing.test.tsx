@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { Landing } from '@/pages/Landing';
+import { ThemeContext } from '@/theme/ThemeContext';
 
 function renderApp(auth: Partial<AuthContextValue> = {}, path = '/'): void {
   const value: AuthContextValue = {
@@ -17,16 +18,18 @@ function renderApp(auth: Partial<AuthContextValue> = {}, path = '/'): void {
   };
 
   render(
-    <AuthContext value={value}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route element={<RequireAuth />}>
-            <Route path="/dashboard" element={<p>Dashboard page</p>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </AuthContext>,
+    <ThemeContext value={{ setTheme: vi.fn(), theme: 'system' }}>
+      <AuthContext value={value}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route element={<RequireAuth />}>
+              <Route path="/dashboard" element={<p>Dashboard page</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthContext>
+    </ThemeContext>,
   );
 }
 

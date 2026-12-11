@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useAuth } from '@/auth/useAuth';
 import { Button } from '@/components/ui/button';
+import { ThemeSwitch } from '@/theme/ThemeSwitch';
 
 export function Landing(): JSX.Element {
   const { signInAsDemo, signInWithGoogle, user } = useAuth();
@@ -32,8 +33,12 @@ export function Landing(): JSX.Element {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-2xl flex-col justify-center gap-6 p-6">
+    <main className="relative mx-auto flex min-h-svh max-w-2xl flex-col justify-center gap-6 p-6">
+      <div className="absolute top-6 right-6">
+        <ThemeSwitch />
+      </div>
       <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Fuel Tracker</h1>
+      <div className="h-1 w-16 rounded-full bg-brand" />
       <p className="text-lg text-muted-foreground">
         See what you really pay for fuel. Turn your GasBuddy logs into price, MPG and spending
         charts for every vehicle.
