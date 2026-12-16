@@ -47,6 +47,8 @@ public static class ImportPlanner
     /// Odometer readings must increase with date. Keeps the largest set of incoming rows that,
     /// together with every existing fill-up, reads in increasing order, and rejects the rest.
     /// That way one mistyped odometer rejects only its own row, not its neighbors too.
+    /// Between equally large sets the one spanning the fewest miles wins, because a typo usually
+    /// stretches the range; after that, the earliest. outOfOrder in gasbuddyCsv.ts does the same.
     /// </summary>
     private static List<PlannedIssue> FindOutOfOrder(IReadOnlyCollection<OdometerReading> existing, List<NormalizedRow> candidates)
     {
@@ -71,6 +73,7 @@ public static class ImportPlanner
         int count = items.Count;
         long[] best = new long[count];
         int[] previous = new int[count];
+        int[] start = new int[count];
         int end = -1;
 
         for (int i = 0; i < count; i++)
@@ -78,16 +81,20 @@ public static class ImportPlanner
             long weight = items[i].Row is null ? existingWeight : 1L;
             best[i] = weight;
             previous[i] = -1;
+            start[i] = items[i].Reading.Odometer;
             for (int j = 0; j < i; j++)
             {
-                if (items[j].Reading.Odometer < items[i].Reading.Odometer && best[j] + weight > best[i])
+                long extended = best[j] + weight;
+                if (items[j].Reading.Odometer < items[i].Reading.Odometer
+                    && (extended > best[i] || (extended == best[i] && start[j] > start[i])))
                 {
-                    best[i] = best[j] + weight;
+                    best[i] = extended;
                     previous[i] = j;
+                    start[i] = start[j];
                 }
             }
 
-            if (end < 0 || best[i] > best[end])
+            if (end < 0 || best[i] > best[end] || (best[i] == best[end] && Span(i) < Span(end)))
             {
                 end = i;
             }
@@ -123,6 +130,8 @@ public static class ImportPlanner
         }
 
         return rejected;
+
+        int Span(int i) => items[i].Reading.Odometer - start[i];
     }
 
     private static string OutOfOrderReason(int odometer, OdometerReading? before, OdometerReading? after)

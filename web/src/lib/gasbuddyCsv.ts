@@ -275,32 +275,54 @@ export function flagRows(rows: ImportRow[]): RowProblem[] {
     }));
 }
 
-/** Rows outside the longest run whose odometer increases with date; the API keeps the same run. */
+interface OdometerRun {
+  row: ImportRow;
+  odometer: number;
+  length: number;
+  /** Odometer of the run's first row. */
+  start: number;
+  previous: OdometerRun | null;
+}
+
+/**
+ * Rows outside the longest run whose odometer increases with date. Between equally long runs
+ * the one spanning the fewest miles wins, because a typo usually stretches the range; after
+ * that, the earliest. ImportPlanner in the API does the same.
+ */
 function outOfOrder(rows: ImportRow[]): ImportRow[] {
   const sorted = rows.toSorted((a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer);
-  const tails: number[] = [];
-  const previous: number[] = [];
+  const runs: OdometerRun[] = [];
+  let longest: OdometerRun | null = null;
 
-  sorted.forEach((row, index) => {
-    let low = 0;
-    let high = tails.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (Math.round(sorted[tails[middle] ?? 0]?.odometer ?? 0) < Math.round(row.odometer)) {
-        low = middle + 1;
-      } else {
-        high = middle;
+  for (const row of sorted) {
+    const odometer = Math.round(row.odometer);
+    const run: OdometerRun = { row, odometer, length: 1, start: odometer, previous: null };
+    for (const earlier of runs) {
+      const length = earlier.length + 1;
+      if (
+        earlier.odometer < odometer &&
+        (length > run.length || (length === run.length && earlier.start > run.start))
+      ) {
+        run.length = length;
+        run.start = earlier.start;
+        run.previous = earlier;
       }
     }
 
-    previous[index] = low > 0 ? (tails[low - 1] ?? -1) : -1;
-    tails[low] = index;
-  });
-
-  const kept = new Set<number>();
-  for (let index = tails.at(-1) ?? -1; index >= 0; index = previous[index] ?? -1) {
-    kept.add(index);
+    runs.push(run);
+    if (
+      longest === null ||
+      run.length > longest.length ||
+      (run.length === longest.length && run.odometer - run.start < longest.odometer - longest.start)
+    ) {
+      longest = run;
+    }
   }
 
-  return sorted.filter((_, index) => !kept.has(index));
+  const kept = new Set<ImportRow>();
+  for (let run = longest; run !== null; run = run.previous) {
+    kept.add(run.row);
+  }
+
+  return sorted.filter((row) => !kept.has(row));
 }

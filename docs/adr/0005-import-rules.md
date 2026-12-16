@@ -15,7 +15,8 @@ the MPG rule and the validations, but not what happens to bad or repeated rows.
   earlier row in the same import, is reported as a duplicate, not as an error.
 - **Odometer order.** Odometer readings must increase with date. The importer keeps the largest set of
   incoming rows that reads in order alongside the stored fill-ups, and rejects the rest, so a single
-  mistyped odometer rejects only its own row. Stored fill-ups always win.
+  mistyped odometer rejects only its own row. Stored fill-ups always win. Between equally large sets, the
+  one with the smallest odometer range wins, then the earliest. The browser's preview uses the same rule.
 - **Recompute per vehicle.** After each import, derived fields are recomputed over each affected vehicle's
   whole history, so an earlier year imported later still links up.
 - **`missed_previous` is false on import.** GasBuddy writes `missingPrevious` after partial fill-ups too,

@@ -59,6 +59,31 @@ public class ImportPlannerTests
             rejected.Reason);
     }
 
+    [Theory]
+    [InlineData(new[] { 1000, 1100, 9999, 1300 }, 9999)]
+    [InlineData(new[] { 1000, 500, 1100 }, 500)]
+    [InlineData(new[] { 1000, 1200, 1100, 1300 }, 1100)]
+    [InlineData(new[] { 1100, 1000 }, 1000)]
+    public void Equally_long_runs_keep_the_smallest_odometer_range_then_the_earliest(int[] odometers, int expected)
+    {
+        VehiclePlan plan = ImportPlanner.Plan(
+            [],
+            [.. odometers.Select((odometer, index) => Normalized(index + 2, $"2024-01-{index + 1:00}", odometer))]);
+
+        Assert.Equal([expected], plan.Rejected.Select(r => r.Row.Odometer));
+    }
+
+    [Fact]
+    public void A_mistyped_odometer_before_the_newest_row_is_rejected_when_fillups_are_stored()
+    {
+        VehiclePlan plan = ImportPlanner.Plan(
+            [new OdometerReading(new DateOnly(2024, 1, 1), 1000)],
+            [Normalized(2, "2024-02-01", 1100), Normalized(3, "2024-03-01", 9999), Normalized(4, "2024-04-01", 1300)]);
+
+        Assert.Equal([2, 4], plan.Accepted.Select(r => r.Source.RowNumber));
+        Assert.Equal([3], plan.Rejected.Select(r => r.Row.Source.RowNumber));
+    }
+
     [Fact]
     public void A_row_that_conflicts_with_stored_fillups_is_rejected_and_the_stored_ones_win()
     {

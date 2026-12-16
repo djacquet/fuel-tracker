@@ -165,4 +165,17 @@ describe('flagRows', () => {
     expect(flags.map((flag) => flag.rowNumber)).toEqual([3]);
     expect(flags[0]?.reasons[0]).toContain('Odometer 9999 is out of order');
   });
+
+  it.each([
+    { odometers: [1000, 1100, 9999, 1300], expected: 9999 },
+    { odometers: [1000, 500, 1100], expected: 500 },
+    { odometers: [1000, 1200, 1100, 1300], expected: 1100 },
+    { odometers: [1100, 1000], expected: 1000 },
+  ])('keeps the smallest odometer range, then the earliest, when runs tie: $odometers', ({ odometers, expected }) => {
+    const flags = flagRows(
+      odometers.map((odometer, index) => row({ rowNumber: index + 2, date: `2024-01-0${index + 1}`, odometer })),
+    );
+
+    expect(flags.map((flag) => odometers[flag.rowNumber - 2])).toEqual([expected]);
+  });
 });
