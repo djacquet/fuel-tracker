@@ -1,30 +1,44 @@
-import { useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useAuth } from '@/auth/useAuth';
+import { useHasDemoPass } from '@/auth/useHasDemoPass';
 import { Button } from '@/components/ui/button';
+import { startDemoSession } from '@/lib/api';
+import { requestTurnstileToken } from '@/lib/turnstile';
 import { ThemeSwitch } from '@/theme/ThemeSwitch';
 
 export function Landing(): JSX.Element {
   const { signInAsDemo, signInWithGoogle, user } = useAuth();
+  const hasDemoPass = useHasDemoPass(user);
   const navigate = useNavigate();
-  const [hasError, setHasError] = useState(false);
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
-  async function run(action: () => Promise<void>): Promise<void> {
-    setHasError(false);
+  async function run(action: () => Promise<void>, failure: string): Promise<void> {
+    setError(null);
     setIsBusy(true);
     try {
       await action();
     } catch (error) {
       console.error(error);
-      setHasError(true);
+      setError(failure);
     } finally {
       setIsBusy(false);
     }
   }
 
   async function tryDemo(): Promise<void> {
-    await signInAsDemo();
+    if (!hasDemoPass) {
+      if (!turnstileRef.current) {
+        throw new Error('Missing Turnstile container');
+      }
+
+      const token = await requestTurnstileToken(turnstileRef.current);
+      await signInAsDemo();
+      await startDemoSession(token);
+    }
+
     await navigate('/dashboard');
   }
 
@@ -44,21 +58,31 @@ export function Landing(): JSX.Element {
         charts for every vehicle.
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" disabled={isBusy} onClick={() => void run(tryDemo)}>
+        <Button
+          size="lg"
+          disabled={isBusy}
+          onClick={() => void run(tryDemo, 'Could not start the demo. Please try again.')}
+        >
           Try the demo
         </Button>
         <Button
           size="lg"
           variant="outline"
           disabled={isBusy}
-          onClick={() => void run(signInWithGoogle)}
+          onClick={() => void run(signInWithGoogle, 'Sign-in failed. Please try again.')}
         >
           Sign in
         </Button>
       </div>
-      {hasError && (
+      <div ref={turnstileRef} className="empty:hidden" />
+      {user?.isAnonymous && !hasDemoPass && !isBusy && !error && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Your demo session has ended. Try the demo again to start a new one.
+        </p>
+      )}
+      {error && (
         <p role="alert" className="text-sm text-destructive">
-          Sign-in failed. Please try again.
+          {error}
         </p>
       )}
     </main>
