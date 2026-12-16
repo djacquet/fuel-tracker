@@ -10,6 +10,9 @@ public static class FirebaseAuthExtensions
     /// <summary>Signed-in, non-anonymous callers only. Anonymous callers get 403.</summary>
     public const string WritePolicy = "Write";
 
+    /// <summary>Any caller, for endpoints that hold no garage data. Everywhere else, anonymous callers also need a demo pass.</summary>
+    public const string NoDemoPassPolicy = "NoDemoPass";
+
     public static IServiceCollection AddFirebaseAuth(this IServiceCollection services, IConfiguration configuration)
     {
         string projectId = configuration["Firebase:ProjectId"]
@@ -47,7 +50,11 @@ public static class FirebaseAuthExtensions
             });
 
         services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new DemoPassRequirement())
+                .Build())
+            .AddPolicy(NoDemoPassPolicy, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(WritePolicy, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => Caller.TryFrom(context.User, out Caller? caller) && !caller.IsAnonymous));

@@ -1,0 +1,46 @@
+# Set firebaseApiKey in http-client.private.env.json (gitignored).
+# Locally the API uses Cloudflare's always-pass test key, which accepts this dummy Turnstile token.
+# A deployed API needs a real token from the landing page, so step 3 returns 400 there.
+
+### 1. Create a temporary anonymous user
+POST https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "returnSecureToken": true }
+
+> {%
+  client.global.set("idToken", response.body.idToken);
+%}
+
+### 2. The demo garage without a pass: expect 403
+GET {{apiHost}}/vehicles
+Authorization: Bearer {{idToken}}
+
+### 3. Trade a Turnstile token for a 24-hour demo pass
+POST {{apiHost}}/demo-session
+Authorization: Bearer {{idToken}}
+Content-Type: application/json
+
+{ "turnstileToken": "XXXX.DUMMY.TOKEN.XXXX" }
+
+> {%
+  client.global.set("demoPass", response.body.pass);
+%}
+
+### 4. The demo garage with the pass
+GET {{apiHost}}/vehicles
+Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
+
+### 5. Without a Turnstile token: expect 400
+POST {{apiHost}}/demo-session
+Authorization: Bearer {{idToken}}
+Content-Type: application/json
+
+{ "turnstileToken": "" }
+
+### 6. Delete the temporary user
+POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "idToken": "{{idToken}}" }
