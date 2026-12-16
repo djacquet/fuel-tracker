@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FuelTracker.Api;
 using FuelTracker.Api.Auth;
 using FuelTracker.Api.Endpoints;
 using FuelTracker.Infrastructure;
@@ -12,6 +13,8 @@ string[] allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins"
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddFirebaseAuth(builder.Configuration);
+builder.Services.AddDemoAccess();
+builder.Services.AddPerCallerRateLimit(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -31,10 +34,12 @@ if (args is ["seed-demo", ..])
 
 app.UseCors();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
 app.MapMeEndpoints();
+app.MapDemoSessionEndpoints();
 app.MapVehicleEndpoints();
 app.MapStationEndpoints();
 app.MapFillupEndpoints();

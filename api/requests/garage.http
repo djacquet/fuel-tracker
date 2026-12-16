@@ -11,9 +11,21 @@ Content-Type: application/json
   client.global.set("idToken", response.body.idToken);
 %}
 
+### 1b. Get a demo pass (the dummy token works only with a local API)
+POST {{apiHost}}/demo-session
+Authorization: Bearer {{idToken}}
+Content-Type: application/json
+
+{ "turnstileToken": "XXXX.DUMMY.TOKEN.XXXX" }
+
+> {%
+  client.global.set("demoPass", response.body.pass);
+%}
+
 ### 2. Vehicles
 GET {{apiHost}}/vehicles
 Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
 
 > {%
   if (response.body.length > 0) {
@@ -24,18 +36,22 @@ Authorization: Bearer {{idToken}}
 ### 3. Stations
 GET {{apiHost}}/stations
 Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
 
 ### 4. All fill-ups
 GET {{apiHost}}/fillups
 Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
 
 ### 5. One vehicle's fill-ups in a date range (dates are inclusive)
 GET {{apiHost}}/fillups?vehicleId={{vehicleId}}&from=2023-01-01&to=2023-12-31
 Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
 
 ### 6. from after to: expect 400
 GET {{apiHost}}/fillups?from=2024-01-02&to=2024-01-01
 Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
 
 ### 7. Without a token: expect 401
 GET {{apiHost}}/vehicles
