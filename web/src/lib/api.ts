@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clearDemoPass, getDemoPass, saveDemoPass } from '@/lib/demoPass';
 import { env } from '@/lib/env';
 import { auth } from '@/lib/firebase';
 
@@ -102,6 +103,11 @@ const importResultSchema = z.object({
 
 export type ImportResult = z.infer<typeof importResultSchema>;
 
+const demoSessionSchema = z.object({
+  expiresAt: z.iso.datetime({ offset: true }),
+  pass: z.string(),
+});
+
 /** Matches ImportService.MaxRows in the API. */
 export const maxImportRows = 10_000;
 
@@ -136,16 +142,36 @@ export async function postImport(request: ImportRequest): Promise<ImportResult> 
   return importResultSchema.parse(await postJson('/imports', request));
 }
 
+/** Trades a Turnstile token for the pass that lets the current anonymous user read the demo garage. */
+export async function startDemoSession(turnstileToken: string): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    throw new Error('Sign in anonymously before starting a demo session');
+  }
+
+  saveDemoPass({ ...demoSessionSchema.parse(await postJson('/demo-session', { turnstileToken })), uid });
+}
+
+function currentDemoPass(): string | null {
+  const user = auth.currentUser;
+  return user?.isAnonymous ? getDemoPass(user.uid) : null;
+}
+
 async function authHeaders(): Promise<Record<string, string>> {
   const token = await auth.currentUser?.getIdToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 async function getJson(path: string): Promise<unknown> {
+  const demoPass = currentDemoPass();
   const response = await fetch(new URL(path, env.VITE_API_BASE_URL), {
-    headers: await authHeaders(),
+    headers: { ...(await authHeaders()), ...(demoPass && { 'X-Demo-Pass': demoPass }) },
   });
   if (!response.ok) {
+    if (response.status === 403 && demoPass) {
+      clearDemoPass(demoPass);
+    }
+
     throw new Error(`GET ${path} failed with status ${response.status}`);
   }
 

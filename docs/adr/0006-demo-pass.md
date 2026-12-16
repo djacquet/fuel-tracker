@@ -23,6 +23,10 @@ tokens work once and last 5 minutes, so they can't be sent with every request.
   start without them. Development uses Cloudflare's public always-pass test key and a new signing key
   each run.
 
+- The web app gets the pass when someone clicks "Try the demo" and keeps it in local storage with the uid
+  it was issued to. Cloudflare's check runs before the anonymous sign-in, so a failed check creates no
+  Firebase user. An expired or rejected pass sends the visitor back to the landing page.
+
 ## Consequences
 
 - No table or cleanup job for demo sessions. A single pass can't be revoked; changing the signing key

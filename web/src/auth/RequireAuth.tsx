@@ -1,9 +1,11 @@
 import type { JSX } from 'react';
 import { Navigate, Outlet } from 'react-router';
 import { useAuth } from '@/auth/useAuth';
+import { useHasDemoPass } from '@/auth/useHasDemoPass';
 
 export function RequireAuth(): JSX.Element {
   const { isLoading, user } = useAuth();
+  const hasDemoPass = useHasDemoPass(user);
 
   if (isLoading) {
     return (
@@ -13,5 +15,5 @@ export function RequireAuth(): JSX.Element {
     );
   }
 
-  return user ? <Outlet /> : <Navigate to="/" replace />;
+  return user && (!user.isAnonymous || hasDemoPass) ? <Outlet /> : <Navigate to="/" replace />;
 }
