@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -59,18 +58,9 @@ public sealed class DatabaseFixture : IAsyncLifetime
             .ImportAsync(User.DemoUserId, SampleRequest(SampleRows), CancellationToken.None);
     }
 
-    /// <summary>A client for an anonymous caller (<paramref name="signInProvider"/> "anonymous"), a signed-in one, or none.</summary>
-    public HttpClient CreateClient(string? uid = null, string signInProvider = "google.com")
-    {
-        HttpClient client = Factory.CreateClient();
-        if (uid is not null)
-        {
-            client.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", Factory.CreateToken(uid, signInProvider));
-        }
-
-        return client;
-    }
+    /// <summary>A client for an anonymous caller with a demo pass (<paramref name="signInProvider"/> "anonymous"), a signed-in one, or none.</summary>
+    public HttpClient CreateClient(string? uid = null, string signInProvider = "google.com") =>
+        uid is null ? Factory.CreateClient() : Factory.CreateClient(uid, signInProvider);
 
     public static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
