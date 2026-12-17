@@ -255,7 +255,7 @@ Once the web app ships, a Flutter app for iOS and Android uses the same API, Fir
 ## Open questions
 
 * \[ ] Confirm with a full-year export that one file holds every vehicle on the account.
-* \[ ] Which three vehicles go in the demo, and how far should dates and stations be shifted?
+* \[x] Which three vehicles go in the demo, and how far should dates and stations be shifted? A RAV4 and an F-150 derived from a real log, the NC750X, dates shifted 38 days back (ADR 0007).
 * \[ ] Use an existing AWS account (older free tier) or open a new one (6 months of credits)?
 * \[ ] AppSync Events (as designed) or AppSync GraphQL?
 

@@ -21,3 +21,4 @@ than invented numbers. Raw exports must never be committed.
 
 - The demo charts show real price and MPG patterns.
 - Until more exports arrive, the demo garage holds only the motorcycle from the sample file.
+  ADR 0007 adds two cars derived from a real log.
