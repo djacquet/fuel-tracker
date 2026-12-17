@@ -48,11 +48,21 @@ cd web; npm test
 
 Merging into `main` deploys whatever changed: the API to Google Cloud Run (after running migrations as the `fuel-migrate` job) and the web app to Cloudflare Pages. Both workflows can also be started by hand from the Actions tab. See `docs/adr/0008-first-deploy.md` for the setup.
 
-To reseed the demo garage in Neon, use the direct connection string from Neon:
+- Web: https://fuel.jacquets.com (Cloudflare Pages project `fuel-tracker`)
+- API: https://fuel-api-551636354137.us-west1.run.app (Cloud Run service `fuel-api` in project `fuel-logbook-c5af3`, region `us-west1`)
+- Secrets: `fuel-db-pooled`, `fuel-db-direct`, `turnstile-secret` and `demo-pass-key` in Secret Manager. Connection strings use the .NET key-value form (`Host=...;Database=...`) with no surrounding quotes. After changing a secret, run **Deploy API** again.
+
+To reseed the demo garage in Neon, read the direct connection string from Secret Manager so it never shows on screen:
 
 ```powershell
 cd api
-$env:ConnectionStrings__FuelTracker = "<Neon direct connection string>"
+$env:ConnectionStrings__FuelTracker = gcloud secrets versions access latest --secret fuel-db-direct
 dotnet run --project src/FuelTracker.Api -- seed-demo
 Remove-Item Env:ConnectionStrings__FuelTracker
+```
+
+If **Deploy API** fails at "Apply database migrations", read the job's log:
+
+```powershell
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="fuel-migrate"' --freshness 1h --order asc --format='value(textPayload)'
 ```

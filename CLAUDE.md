@@ -54,7 +54,10 @@ Fill these in as each piece is created, and keep them current.
 - Seed the demo garage from `db/demo/`: `cd api && dotnet run --project src/FuelTracker.Api -- seed-demo`
 - Apply migrations with the API itself (what the `fuel-migrate` Cloud Run Job runs): `cd api && dotnet run --project src/FuelTracker.Api -- migrate`
 - Deploy: merge into `main`; `deploy-api.yml` and `deploy-web.yml` run on their paths, or start them by hand in Actions.
-- Seed Neon: set `$env:ConnectionStrings__FuelTracker` to Neon's direct connection string, run `seed-demo`, then remove the variable.
+- Seed Neon: `cd api; $env:ConnectionStrings__FuelTracker = gcloud secrets versions access latest --secret fuel-db-direct`, run `seed-demo`, then `Remove-Item Env:ConnectionStrings__FuelTracker`.
+- Deployed health check: `Invoke-WebRequest https://fuel-api-551636354137.us-west1.run.app/health`
+- Migrate job log: `gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="fuel-migrate"' --freshness 1h --order asc --format='value(textPayload)'`
+- Google Cloud: project `fuel-logbook-c5af3` (the Firebase project), region `us-west1`; the API runs with the invoker check off (`--no-invoker-iam-check`, see ADR 0008).
 
 ## Tooling
 
