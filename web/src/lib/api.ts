@@ -177,6 +177,10 @@ function currentDemoPass(): string | null {
   return user?.isAnonymous ? getDemoPass(user.uid) : null;
 }
 
+export function wakeApi(): void {
+  void fetch(new URL('/health', env.VITE_API_BASE_URL)).catch(() => {});
+}
+
 async function authHeaders(): Promise<Record<string, string>> {
   const token = await auth.currentUser?.getIdToken();
   return token ? { Authorization: `Bearer ${token}` } : {};

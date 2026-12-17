@@ -43,3 +43,16 @@ To try it without your own data, use `db/samples/mileage-import.csv`. Demo mode 
 cd api; dotnet test
 cd web; npm test
 ```
+
+## Deploy
+
+Merging into `main` deploys whatever changed: the API to Google Cloud Run (after running migrations as the `fuel-migrate` job) and the web app to Cloudflare Pages. Both workflows can also be started by hand from the Actions tab. See `docs/adr/0008-first-deploy.md` for the setup.
+
+To reseed the demo garage in Neon, use the direct connection string from Neon:
+
+```powershell
+cd api
+$env:ConnectionStrings__FuelTracker = "<Neon direct connection string>"
+dotnet run --project src/FuelTracker.Api -- seed-demo
+Remove-Item Env:ConnectionStrings__FuelTracker
+```

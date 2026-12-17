@@ -1,9 +1,9 @@
-import { useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useAuth } from '@/auth/useAuth';
 import { useHasDemoPass } from '@/auth/useHasDemoPass';
 import { Button } from '@/components/ui/button';
-import { startDemoSession } from '@/lib/api';
+import { startDemoSession, wakeApi } from '@/lib/api';
 import { requestTurnstileToken } from '@/lib/turnstile';
 import { ThemeSwitch } from '@/theme/ThemeSwitch';
 
@@ -14,6 +14,10 @@ export function Landing(): JSX.Element {
   const turnstileRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+
+  useEffect(() => {
+    wakeApi();
+  }, []);
 
   async function run(action: () => Promise<void>, failure: string): Promise<void> {
     setError(null);
