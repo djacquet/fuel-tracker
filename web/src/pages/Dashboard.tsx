@@ -6,12 +6,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { stationSlots, vehicleSlots } from '@/dashboard/colors';
 import { FilterBar } from '@/dashboard/FilterBar';
 import { filterFillups, localToday, parseFilters, toSearchParams, yearsOf, type Filters } from '@/dashboard/filters';
 import { KpiTiles } from '@/dashboard/KpiTiles';
 import { kpisOf, tanksByFillup } from '@/dashboard/metrics';
-import type { Fillup, Vehicle } from '@/lib/api';
-import { useFillups, useVehicles } from '@/lib/queries';
+import { MpgChart } from '@/dashboard/MpgChart';
+import { PriceChart } from '@/dashboard/PriceChart';
+import { StationChart } from '@/dashboard/StationChart';
+import { VehicleCostChart } from '@/dashboard/VehicleCostChart';
+import type { Fillup, Station, Vehicle } from '@/lib/api';
+import { useFillups, useStations, useVehicles } from '@/lib/queries';
 import { readUnits, saveUnits, type Units } from '@/lib/units';
 
 function countByVehicle(fillups: Fillup[]): Map<number, number> {
@@ -26,6 +31,7 @@ function countByVehicle(fillups: Fillup[]): Map<number, number> {
 export function Dashboard(): JSX.Element {
   const { user } = useAuth();
   const vehicles = useVehicles();
+  const stations = useStations();
   const fillups = useFillups();
   const canImport = user !== null && !user.isAnonymous;
 
@@ -40,21 +46,22 @@ export function Dashboard(): JSX.Element {
         )
       }
     >
-      {(vehicles.isPending || fillups.isPending) && !(vehicles.isError || fillups.isError) && (
-        <div role="status" aria-label="Loading" className="h-40 animate-pulse rounded-lg bg-muted" />
-      )}
-      {(vehicles.isError || fillups.isError) && (
+      {(vehicles.isPending || stations.isPending || fillups.isPending) &&
+        !(vehicles.isError || stations.isError || fillups.isError) && (
+          <div role="status" aria-label="Loading" className="h-40 animate-pulse rounded-lg bg-muted" />
+        )}
+      {(vehicles.isError || stations.isError || fillups.isError) && (
         <p role="alert" className="text-sm text-destructive">
           Could not reach the API.
         </p>
       )}
-      {vehicles.isSuccess && fillups.isSuccess && vehicles.data.length === 0 && (
+      {vehicles.isSuccess && stations.isSuccess && fillups.isSuccess && vehicles.data.length === 0 && (
         <p className="text-sm text-muted-foreground">
           No vehicles yet.{canImport && ' Import a GasBuddy CSV to add your fill-ups.'}
         </p>
       )}
-      {vehicles.isSuccess && fillups.isSuccess && vehicles.data.length > 0 && (
-        <Garage fillups={fillups.data} vehicles={vehicles.data} />
+      {vehicles.isSuccess && stations.isSuccess && fillups.isSuccess && vehicles.data.length > 0 && (
+        <Garage fillups={fillups.data} stations={stations.data} vehicles={vehicles.data} />
       )}
     </AppPage>
   );
@@ -62,15 +69,18 @@ export function Dashboard(): JSX.Element {
 
 interface GarageProps {
   fillups: Fillup[];
+  stations: Station[];
   vehicles: Vehicle[];
 }
 
-function Garage({ fillups, vehicles }: GarageProps): JSX.Element {
+function Garage({ fillups, stations, vehicles }: GarageProps): JSX.Element {
   const [searchParams, setSearchParams] = useSearchParams();
   const [today] = useState(localToday);
   const [units, setUnits] = useState<Units>(readUnits);
   const tanks = useMemo(() => tanksByFillup(fillups), [fillups]);
   const years = useMemo(() => yearsOf(fillups), [fillups]);
+  const vehicleColors = useMemo(() => vehicleSlots(vehicles), [vehicles]);
+  const stationColors = useMemo(() => stationSlots(fillups), [fillups]);
   const filters = useMemo<Filters>(() => {
     const parsed = parseFilters(searchParams);
     const known = new Set(vehicles.map((vehicle) => vehicle.id));
@@ -96,7 +106,28 @@ function Garage({ fillups, vehicles }: GarageProps): JSX.Element {
         years={years}
       />
       {shown.length > 0 ? (
-        <KpiTiles kpis={kpisOf(shown, tanks)} units={units} />
+        <>
+          <KpiTiles kpis={kpisOf(shown, tanks)} units={units} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <PriceChart
+              fillups={shown}
+              slots={vehicleColors}
+              stations={stations}
+              units={units}
+              vehicles={shownVehicles}
+            />
+            <StationChart fillups={shown} slots={stationColors} stations={stations} units={units} />
+            <MpgChart
+              all={fillups}
+              fillups={shown}
+              slots={vehicleColors}
+              tanks={tanks}
+              units={units}
+              vehicles={shownVehicles}
+            />
+            <VehicleCostChart fillups={shown} slots={vehicleColors} vehicles={shownVehicles} />
+          </div>
+        </>
       ) : (
         <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <p>{fillups.length === 0 ? 'No fill-ups yet.' : 'No fill-ups match these filters.'}</p>

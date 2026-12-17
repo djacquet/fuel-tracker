@@ -31,6 +31,11 @@ export function toVolume(gallons: number, units: Units): number {
   return units === 'us' ? gallons : gallons * litersPerGallon;
 }
 
+/** Price per gallon, or per liter in metric. */
+export function toPricePerVolume(pricePerGallon: number, units: Units): number {
+  return units === 'us' ? pricePerGallon : pricePerGallon / litersPerGallon;
+}
+
 /** MPG, or L/100 km in metric, where lower is better. */
 export function toEconomy(mpg: number, units: Units): number {
   return units === 'us' ? mpg : (100 * litersPerGallon) / (mpg * kilometersPerMile);
