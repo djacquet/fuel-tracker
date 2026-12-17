@@ -74,7 +74,7 @@ jobs:
             --image "$IMAGE" \
             --region ${{ vars.GCP_REGION }} \
             --service-account ${{ vars.GCP_RUNTIME_SA }} \
-            --allow-unauthenticated \
+            --no-invoker-iam-check \
             --port 8080 \
             --cpu 1 \
             --memory 512Mi \
