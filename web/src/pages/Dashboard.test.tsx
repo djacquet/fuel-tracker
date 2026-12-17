@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Fillup } from '@/lib/api';
 import { Dashboard } from '@/pages/Dashboard';
+import { makeFillup } from '@/test/fillup';
 import { demoUser, renderApp, stubApi } from '@/test/renderApp';
 
 vi.mock('@/lib/env', () => ({ env: { VITE_API_BASE_URL: 'http://api.test' } }));
@@ -12,34 +14,16 @@ const vehicles = [
   { id: 2, name: '2015 Subaru Outback', type: 'car', year: 2015, make: 'Subaru', model: 'Outback', fuelGrade: null, archived: false },
 ];
 
-function fillup(id: number, vehicleId: number): object {
-  return {
-    id,
-    vehicleId,
-    stationId: null,
-    date: '2024-01-01',
-    odometer: 1000 + id,
-    gallons: 2,
-    pricePerGallon: 4,
-    totalCost: 8,
-    currency: 'USD',
-    fuelType: null,
-    isFull: true,
-    missedPrevious: false,
-    gasBuddyMpg: null,
-    notes: null,
-    mpg: null,
-    milesDriven: null,
-    costPerMile: null,
-    mpgMismatch: false,
-  };
+function fillup(id: number, vehicleId: number): Fillup {
+  return makeFillup({ id, odometer: 1000 + id, vehicleId });
 }
 
-function renderDashboard(user = {}): void {
-  renderApp({ auth: user, path: '/dashboard', routes: { '/dashboard': <Dashboard /> } });
+function renderDashboard(user = {}, query = ''): void {
+  renderApp({ auth: user, path: `/dashboard${query}`, routes: { '/dashboard': <Dashboard /> } });
 }
 
 afterEach(() => {
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -84,5 +68,86 @@ describe('Dashboard', () => {
     renderDashboard();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the API.');
+  });
+});
+
+describe('Dashboard filters', () => {
+  const garage = [
+    makeFillup({ id: 1, date: '2023-01-01', gallons: 2, odometer: 1000, totalCost: 8 }),
+    makeFillup({ id: 2, date: '2024-01-01', gallons: 2, milesDriven: 140, mpg: 70, odometer: 1140, totalCost: 7 }),
+    makeFillup({ id: 3, date: '2024-02-01', gallons: 10, odometer: 50_000, totalCost: 35, vehicleId: 2 }),
+  ];
+
+  async function renderGarage(query = ''): Promise<void> {
+    stubApi({ 'GET /vehicles': { body: vehicles }, 'GET /fillups': { body: garage } });
+    renderDashboard({}, query);
+    await screen.findByRole('region', { name: 'Filters' });
+  }
+
+  it('totals everything by default', async () => {
+    await renderGarage();
+
+    expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$50.00');
+    expect(screen.getByText('Gallons').nextSibling).toHaveTextContent('14.0');
+    expect(screen.getByText('Average MPG').nextSibling).toHaveTextContent('70.0');
+    expect(screen.getByText('Cost per mile').nextSibling).toHaveTextContent('$0.050');
+  });
+
+  it('applies the filters in the URL to the tiles and the table', async () => {
+    await renderGarage('?range=2024&vehicle=1');
+
+    expect(screen.getByRole('combobox', { name: 'Date range' })).toHaveValue('2024');
+    expect(screen.getByRole('checkbox', { name: '2019 Honda NC750X' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'All vehicles' })).not.toBeChecked();
+    expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$7.00');
+    expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      '2019 Honda NC750X',
+      'motorcycle',
+      'UNL88',
+      '1',
+    ]);
+  });
+
+  it('updates the tiles when filters change', async () => {
+    await renderGarage();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: '2015 Subaru Outback' }));
+    expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$35.00');
+    expect(screen.getByText('Average MPG').nextSibling).toHaveTextContent('Not enough data');
+
+    await userEvent.click(screen.getByRole('checkbox', { name: '2019 Honda NC750X' }));
+    expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$50.00');
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'All vehicles' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Date range' }), '2023');
+    expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$8.00');
+  });
+
+  it('switches units and remembers the choice', async () => {
+    await renderGarage();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Metric' }));
+
+    expect(screen.getByText('Liters').nextSibling).toHaveTextContent('53.0');
+    expect(screen.getByText('Average L/100 km').nextSibling).toHaveTextContent('3.4');
+    expect(screen.getByText('Cost per km').nextSibling).toHaveTextContent('$0.031');
+    expect(localStorage.getItem('units')).toBe('metric');
+  });
+
+  it('offers to clear filters that match nothing', async () => {
+    await renderGarage('?range=custom&from=2025-02-01&to=2025-01-01');
+    expect(screen.getByRole('alert')).toHaveTextContent('The start date is after the end date.');
+    expect(screen.getByRole('status')).toHaveTextContent('No fill-ups match these filters.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$50.00');
+  });
+
+  it('ignores a vehicle that is not in the garage', async () => {
+    await renderGarage('?vehicle=99');
+
+    expect(screen.getByRole('checkbox', { name: 'All vehicles' })).toBeChecked();
+    expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$50.00');
   });
 });

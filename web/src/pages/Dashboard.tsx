@@ -1,13 +1,18 @@
-import type { JSX } from 'react';
-import { Link } from 'react-router';
+import { useMemo, useState, type JSX } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '@/auth/useAuth';
 import { AppPage } from '@/components/AppPage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { FilterBar } from '@/dashboard/FilterBar';
+import { filterFillups, localToday, parseFilters, toSearchParams, yearsOf, type Filters } from '@/dashboard/filters';
+import { KpiTiles } from '@/dashboard/KpiTiles';
+import { kpisOf, tanksByFillup } from '@/dashboard/metrics';
 import type { Fillup, Vehicle } from '@/lib/api';
 import { useFillups, useVehicles } from '@/lib/queries';
+import { readUnits, saveUnits, type Units } from '@/lib/units';
 
 function countByVehicle(fillups: Fillup[]): Map<number, number> {
   const counts = new Map<number, number>();
@@ -35,30 +40,82 @@ export function Dashboard(): JSX.Element {
         )
       }
     >
+      {(vehicles.isPending || fillups.isPending) && !(vehicles.isError || fillups.isError) && (
+        <div role="status" aria-label="Loading" className="h-40 animate-pulse rounded-lg bg-muted" />
+      )}
+      {(vehicles.isError || fillups.isError) && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not reach the API.
+        </p>
+      )}
+      {vehicles.isSuccess && fillups.isSuccess && vehicles.data.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No vehicles yet.{canImport && ' Import a GasBuddy CSV to add your fill-ups.'}
+        </p>
+      )}
+      {vehicles.isSuccess && fillups.isSuccess && vehicles.data.length > 0 && (
+        <Garage fillups={fillups.data} vehicles={vehicles.data} />
+      )}
+    </AppPage>
+  );
+}
+
+interface GarageProps {
+  fillups: Fillup[];
+  vehicles: Vehicle[];
+}
+
+function Garage({ fillups, vehicles }: GarageProps): JSX.Element {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [today] = useState(localToday);
+  const [units, setUnits] = useState<Units>(readUnits);
+  const tanks = useMemo(() => tanksByFillup(fillups), [fillups]);
+  const years = useMemo(() => yearsOf(fillups), [fillups]);
+  const filters = useMemo<Filters>(() => {
+    const parsed = parseFilters(searchParams);
+    const known = new Set(vehicles.map((vehicle) => vehicle.id));
+    return { ...parsed, vehicleIds: parsed.vehicleIds.filter((id) => known.has(id)) };
+  }, [searchParams, vehicles]);
+  const shown = useMemo(() => filterFillups(fillups, filters, today), [fillups, filters, today]);
+  const shownVehicles =
+    filters.vehicleIds.length === 0 ? vehicles : vehicles.filter((vehicle) => filters.vehicleIds.includes(vehicle.id));
+
+  function changeUnits(next: Units): void {
+    saveUnits(next);
+    setUnits(next);
+  }
+
+  return (
+    <>
+      <FilterBar
+        filters={filters}
+        onFiltersChange={(next) => setSearchParams(toSearchParams(next), { replace: true })}
+        onUnitsChange={changeUnits}
+        units={units}
+        vehicles={vehicles}
+        years={years}
+      />
+      {shown.length > 0 ? (
+        <KpiTiles kpis={kpisOf(shown, tanks)} units={units} />
+      ) : (
+        <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <p>{fillups.length === 0 ? 'No fill-ups yet.' : 'No fill-ups match these filters.'}</p>
+          {fillups.length > 0 && (
+            <Button size="sm" variant="outline" onClick={() => setSearchParams({}, { replace: true })}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Vehicles</CardTitle>
         </CardHeader>
         <CardContent>
-          {(vehicles.isPending || fillups.isPending) && !(vehicles.isError || fillups.isError) && (
-            <div role="status" aria-label="Loading" className="h-20 animate-pulse rounded-lg bg-muted" />
-          )}
-          {(vehicles.isError || fillups.isError) && (
-            <p role="alert" className="text-sm text-destructive">
-              Could not reach the API.
-            </p>
-          )}
-          {vehicles.isSuccess && fillups.isSuccess && vehicles.data.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No vehicles yet.{canImport && ' Import a GasBuddy CSV to add your fill-ups.'}
-            </p>
-          )}
-          {vehicles.isSuccess && fillups.isSuccess && vehicles.data.length > 0 && (
-            <VehicleTable vehicles={vehicles.data} counts={countByVehicle(fillups.data)} />
-          )}
+          <VehicleTable vehicles={shownVehicles} counts={countByVehicle(shown)} />
         </CardContent>
       </Card>
-    </AppPage>
+    </>
   );
 }
 
