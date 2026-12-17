@@ -3,6 +3,14 @@
     {
       "name": "2019 Honda NC750X",
       "type": "motorcycle"
+    },
+    {
+      "name": "2019 Toyota RAV4 LE AWD",
+      "type": "car"
+    },
+    {
+      "name": "2024 Ford F-150 XLT 5.0L",
+      "type": "car"
     }
   ]
 }

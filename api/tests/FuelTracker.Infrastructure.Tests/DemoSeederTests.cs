@@ -39,6 +39,30 @@ public class DemoSeederTests(PostgresFixture database) : IDisposable
         Assert.Equal(before, (await database.FillupsAsync(User.DemoUserId)).Count);
     }
 
+    [Fact]
+    public async Task The_committed_demo_garage_seeds_with_three_mpg_bands()
+    {
+        await using AsyncServiceScope scope = database.CreateScope();
+        ImportResult result = await scope.ServiceProvider.GetRequiredService<DemoSeeder>()
+            .SeedAsync(Path.Combine(AppContext.BaseDirectory, "Demo"), TestContext.Current.CancellationToken);
+
+        IReadOnlyList<Vehicle> vehicles = await database.VehiclesAsync(User.DemoUserId);
+        IReadOnlyList<Fillup> fillups = await database.FillupsAsync(User.DemoUserId);
+        Assert.Equal(fillups.Count, result.Inserted);
+        Assert.DoesNotContain(fillups, f => f.MpgMismatch);
+        Assert.Equal(3, vehicles.Count);
+        Assert.InRange(AverageMpg("2024 Ford F-150 XLT 5.0L"), 17m, 21m);
+        Assert.InRange(AverageMpg("2019 Toyota RAV4 LE AWD"), 23m, 27m);
+        Assert.InRange(AverageMpg(Sample.Motorcycle), 65m, 80m);
+
+        decimal AverageMpg(string name)
+        {
+            Vehicle vehicle = Assert.Single(vehicles, v => v.Name == name);
+            Fillup[] rows = [.. fillups.Where(f => f.VehicleId == vehicle.Id && f.Mpg is not null)];
+            return rows.Sum(f => f.MilesDriven ?? 0) / rows.Sum(f => f.Gallons);
+        }
+    }
+
     public void Dispose()
     {
         _directory.Delete(true);
