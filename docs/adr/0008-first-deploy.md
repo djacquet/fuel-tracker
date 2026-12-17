@@ -27,6 +27,9 @@ there, how the schema is migrated, or how the demo garage is seeded.
 - **Regions:** Neon AWS us-west-2, Cloud Run and Artifact Registry us-west1 (both Oregon).
 - **Neon connections:** the service uses the pooled endpoint; the migrate job uses the direct one.
 - **Cloud Run limits:** 0 to 2 instances, 1 CPU, 512 MiB.
+- **Public API:** the `jacquet.us` organization's domain restricted sharing policy refuses `allUsers`, so
+  `--allow-unauthenticated` leaves the service private. The deploy turns off the invoker check with
+  `--no-invoker-iam-check` instead, which needs no `allUsers` grant.
 - **Secrets:** `fuel-db-pooled`, `fuel-db-direct`, `turnstile-secret`, `demo-pass-key`. Public build
   values (`VITE_*`, the real Turnstile site key) are GitHub repository variables.
 
