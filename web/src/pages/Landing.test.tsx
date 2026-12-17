@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { clearDemoPass, getDemoPass, saveDemoPass } from '@/lib/demoPass';
@@ -17,6 +17,11 @@ vi.mock('@/lib/firebase', () => ({
 vi.mock('@/lib/turnstile', () => ({ requestTurnstileToken: vi.fn() }));
 
 const demoSession = { pass: 'pass-1', expiresAt: '2099-01-01T00:00:00+00:00' };
+const healthCall = { body: undefined, method: 'GET', path: '/health' };
+
+beforeEach(() => {
+  stubApi({});
+});
 
 afterEach(() => {
   clearDemoPass('pass-1');
@@ -68,6 +73,13 @@ describe('Landing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in failed');
   });
 
+  it('wakes the API when the page opens', () => {
+    const calls = stubApi({ 'GET /health': { body: { status: 'ok' } } });
+    renderApp();
+
+    expect(calls).toEqual([healthCall]);
+  });
+
   it('sends signed-in users to the dashboard', () => {
     renderApp({ user: { displayName: 'Test', isAnonymous: false, uid: 'uid-1' } });
 
@@ -86,7 +98,10 @@ describe('Try the demo', () => {
 
     expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
     expect(signInAsDemo).toHaveBeenCalledOnce();
-    expect(calls).toEqual([{ body: { turnstileToken: 'token' }, method: 'POST', path: '/demo-session' }]);
+    expect(calls).toEqual([
+      healthCall,
+      { body: { turnstileToken: 'token' }, method: 'POST', path: '/demo-session' },
+    ]);
     expect(getDemoPass('anon-1')).toBe('pass-1');
   });
 

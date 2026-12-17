@@ -5,6 +5,7 @@ using FuelTracker.Api.Auth;
 using FuelTracker.Api.Endpoints;
 using FuelTracker.Infrastructure;
 using FuelTracker.Infrastructure.Import;
+using Microsoft.EntityFrameworkCore;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 WebApplication app = builder.Build();
+
+if (args is ["migrate"])
+{
+    await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<FuelTrackerDbContext>().Database.MigrateAsync();
+    return;
+}
 
 if (args is ["seed-demo", ..])
 {
