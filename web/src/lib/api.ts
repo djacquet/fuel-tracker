@@ -27,6 +27,22 @@ const vehicleSchema = z.object({
 
 export type Vehicle = z.infer<typeof vehicleSchema>;
 
+const stationSchema = z.object({
+  id: z.number(),
+  gasBuddyStationId: z.string().nullable(),
+  name: z.string(),
+  brand: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  state: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+  nickname: z.string().nullable(),
+  isDesignated: z.boolean(),
+});
+
+export type Station = z.infer<typeof stationSchema>;
+
 const fillupSchema = z.object({
   id: z.number(),
   vehicleId: z.number(),
@@ -132,6 +148,10 @@ export async function fetchMe(): Promise<Me> {
 
 export async function fetchVehicles(): Promise<Vehicle[]> {
   return z.array(vehicleSchema).parse(await getJson('/vehicles'));
+}
+
+export async function fetchStations(): Promise<Station[]> {
+  return z.array(stationSchema).parse(await getJson('/stations'));
 }
 
 export async function fetchFillups(): Promise<Fillup[]> {

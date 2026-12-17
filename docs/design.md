@@ -98,7 +98,7 @@ The dashboard holds your four charts plus three additions, all driven by one sha
 **Screens**
 
 1. **Landing**: what it is, "Try the demo", "Sign in".
-2. **Dashboard**: KPI row (total spent, gallons, average MPG, cost per mile), filter bar, chart grid, assistant panel on the right.
+2. **Dashboard**: filter bar, KPI row (total spent, gallons, average MPG, cost per mile), chart grid, assistant panel on the right. Each chart has a Chart/Table switch, and a vehicle or station keeps its color under any filter.
 3. **Vehicle detail**: same charts scoped to one vehicle, plus its fill-up table.
 4. **Fill-ups**: sortable, filterable table (TanStack Table); add, edit and delete by hand.
 5. **Import**: the four-step CSV wizard.
