@@ -134,7 +134,7 @@ public static class ImportPlanner
         int Span(int i) => items[i].Reading.Odometer - start[i];
     }
 
-    private static string OutOfOrderReason(int odometer, OdometerReading? before, OdometerReading? after)
+    internal static string OutOfOrderReason(int odometer, OdometerReading? before, OdometerReading? after)
     {
         List<string> parts = [];
         if (before is { } b)

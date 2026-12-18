@@ -12,5 +12,27 @@
       "name": "2024 Ford F-150 XLT 5.0L",
       "type": "car"
     }
+  ],
+  "stations": [
+    {
+      "gasBuddyStationId": "900003",
+      "nickname": "Home Costco",
+      "designated": true
+    },
+    {
+      "gasBuddyStationId": "900006",
+      "nickname": "Work Costco",
+      "designated": true
+    },
+    {
+      "gasBuddyStationId": "900001",
+      "nickname": null,
+      "designated": true
+    },
+    {
+      "gasBuddyStationId": "900002",
+      "nickname": null,
+      "designated": true
+    }
   ]
 }

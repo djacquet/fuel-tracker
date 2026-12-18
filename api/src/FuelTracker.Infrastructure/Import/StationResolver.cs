@@ -6,16 +6,20 @@ namespace FuelTracker.Infrastructure.Import;
 /// <summary>
 /// Matches a row's station to one the user already has, by GasBuddy station id, or by
 /// name and address when the row has no station link; otherwise creates it once per import.
+/// A match on a merged station lands on the station it was merged into.
 /// </summary>
 internal sealed class StationResolver
 {
     private readonly Dictionary<string, Station> _byAddress;
     private readonly Dictionary<string, Station> _byGasBuddyId;
+    private readonly Dictionary<long, Station> _byId;
     private readonly string _userId;
 
+    /// <param name="owned">Every station the user has, merged ones included.</param>
     public StationResolver(string userId, IReadOnlyList<Station> owned)
     {
         _userId = userId;
+        _byId = owned.ToDictionary(s => s.Id);
         _byGasBuddyId = owned
             .Where(s => s.GasBuddyStationId is not null)
             .ToDictionary(s => s.GasBuddyStationId!, StringComparer.Ordinal);
@@ -45,6 +49,11 @@ internal sealed class StationResolver
             };
             index.Add(key, station);
             Created.Add(station);
+        }
+
+        while (station.MergedIntoId is long targetId)
+        {
+            station = _byId[targetId];
         }
 
         if (station.Id == 0)

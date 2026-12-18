@@ -158,6 +158,10 @@ namespace FuelTracker.Infrastructure.Migrations
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("lng");
 
+                    b.Property<long?>("MergedIntoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("merged_into_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -178,6 +182,9 @@ namespace FuelTracker.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_stations");
+
+                    b.HasIndex("MergedIntoId")
+                        .HasDatabaseName("ix_stations_merged_into_id");
 
                     b.HasIndex("UserId", "GasBuddyStationId")
                         .IsUnique()
@@ -305,6 +312,12 @@ namespace FuelTracker.Infrastructure.Migrations
 
             modelBuilder.Entity("FuelTracker.Domain.Entities.Station", b =>
                 {
+                    b.HasOne("FuelTracker.Domain.Entities.Station", null)
+                        .WithMany()
+                        .HasForeignKey("MergedIntoId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_stations_stations_merged_into_id");
+
                     b.HasOne("FuelTracker.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

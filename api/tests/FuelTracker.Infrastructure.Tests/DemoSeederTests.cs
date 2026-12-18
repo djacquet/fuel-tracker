@@ -40,6 +40,40 @@ public class DemoSeederTests(PostgresFixture database) : IDisposable
     }
 
     [Fact]
+    public async Task The_manifest_sets_station_nicknames_and_rejects_unknown_stations()
+    {
+        File.Copy(Sample.CsvPath, Path.Combine(_directory.FullName, "motorcycle.csv"));
+        string manifest = Path.Combine(_directory.FullName, DemoSeeder.ManifestFile);
+        await File.WriteAllTextAsync(
+            manifest,
+            $$"""
+            {
+              "vehicles": [ { "name": "{{Sample.Motorcycle}}", "type": "motorcycle" } ],
+              "stations": [ { "gasBuddyStationId": "87591", "nickname": "Usual", "designated": true } ]
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        await SeedAsync();
+
+        Station station = Assert.Single(await database.StationsAsync(User.DemoUserId), s => s.IsDesignated);
+        Assert.Equal(("87591", "Usual"), (station.GasBuddyStationId, station.Nickname));
+
+        await File.WriteAllTextAsync(
+            manifest,
+            $$"""
+            {
+              "vehicles": [ { "name": "{{Sample.Motorcycle}}", "type": "motorcycle" } ],
+              "stations": [ { "gasBuddyStationId": "1", "nickname": null, "designated": true } ]
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(SeedAsync);
+        Assert.Equal("Usual", Assert.Single(await database.StationsAsync(User.DemoUserId), s => s.IsDesignated).Nickname);
+    }
+
+    [Fact]
     public async Task The_committed_demo_garage_seeds_with_three_mpg_bands()
     {
         await using AsyncServiceScope scope = database.CreateScope();
@@ -54,6 +88,9 @@ public class DemoSeederTests(PostgresFixture database) : IDisposable
         Assert.InRange(AverageMpg("2024 Ford F-150 XLT 5.0L"), 17m, 21m);
         Assert.InRange(AverageMpg("2019 Toyota RAV4 LE AWD"), 23m, 27m);
         Assert.InRange(AverageMpg(Sample.Motorcycle), 65m, 80m);
+
+        IReadOnlyList<Station> designated = [.. (await database.StationsAsync(User.DemoUserId)).Where(s => s.IsDesignated)];
+        Assert.Equal(["Home Costco", "Maverik", "Sinclair", "Work Costco"], designated.Select(s => s.Nickname ?? s.Name).Order());
 
         decimal AverageMpg(string name)
         {

@@ -14,5 +14,6 @@ internal sealed class StationConfiguration : IEntityTypeConfiguration<Station>
 
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(s => new { s.UserId, s.GasBuddyStationId }).IsUnique();
+        builder.HasOne<Station>().WithMany().HasForeignKey(s => s.MergedIntoId).OnDelete(DeleteBehavior.NoAction);
     }
 }

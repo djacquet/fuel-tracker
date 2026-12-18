@@ -1,4 +1,5 @@
 using FuelTracker.Domain.Entities;
+using FuelTracker.Domain.Fillups;
 using FuelTracker.Domain.Import;
 using FuelTracker.Infrastructure.Import;
 using FuelTracker.Infrastructure.Repositories;
@@ -18,6 +19,21 @@ internal static class Sample
         using StreamReader reader = new(CsvPath);
         return await GasBuddyCsvReader.ReadAsync(reader, "mileage-import.csv", TestContext.Current.CancellationToken);
     }
+
+    public static FillupInput Input(DateOnly date, int odometer) =>
+        new(null, date, odometer, 3m, 3.50m, 10.50m, "UNL88", true, false, null);
+
+    public static FillupInput InputFrom(Fillup fillup) => new(
+        fillup.StationId,
+        fillup.Date,
+        fillup.Odometer,
+        fillup.Gallons,
+        fillup.PricePerGallon,
+        fillup.TotalCost,
+        fillup.FuelType,
+        fillup.IsFull,
+        fillup.MissedPrevious,
+        fillup.Notes);
 
     public static async Task<ImportResult> ImportAsync(
         this PostgresFixture database,
