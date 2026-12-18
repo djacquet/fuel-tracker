@@ -211,14 +211,62 @@ function amountOf(fillup: Fillup, measure: Measure): number {
   return measure === 'cost' ? fillup.totalCost : fillup.gallons;
 }
 
-function stationName(station: Station | undefined, id: number): string {
+/** The nickname when set, else the GasBuddy name. */
+export function stationName(station: Station | undefined, id: number): string {
   return station ? (station.nickname ?? station.name) : `Station ${id}`;
 }
 
+/** Display names for a list of stations; stations sharing a name are told apart by address. */
+function stationLabels(ids: number[], byId: Map<number, Station>): string[] {
+  const names = ids.map((id) => stationName(byId.get(id), id));
+  return ids.map((id, index) => {
+    const station = byId.get(id);
+    const name = names[index] ?? '';
+    const isShared = names.filter((other) => other === name).length > 1;
+    const place = station?.address ?? station?.city;
+    return isShared && place ? `${name} · ${place}` : name;
+  });
+}
+
+function rankStations(fillups: Fillup[], amountOf: (fillup: Fillup) => number): [number, number][] {
+  const totals = new Map<number, number>();
+  for (const fillup of fillups) {
+    if (fillup.stationId !== null) {
+      totals.set(fillup.stationId, (totals.get(fillup.stationId) ?? 0) + amountOf(fillup));
+    }
+  }
+
+  return [...totals].toSorted(([idA, a], [idB, b]) => b - a || idA - idB);
+}
+
+export interface Featured {
+  /** True when the ids are designated stations rather than the top ones. */
+  designated: boolean;
+  /** Station ids, largest amount first. */
+  ids: number[];
+}
+
 /**
- * The five stations with the most gallons or dollars, then "Other" for the rest and for fill-ups
- * with no station. When "Other" would hold a single station, that station is shown instead.
- * Stations sharing a name are told apart by address.
+ * The stations the station charts name: the designated stations among these fill-ups, up to five
+ * by amount. With no designated station among them, the five with the largest amount.
+ */
+export function featuredStations(
+  fillups: Fillup[],
+  stations: Station[],
+  amountOf: (fillup: Fillup) => number,
+): Featured {
+  const designatedIds = new Set(stations.filter((station) => station.isDesignated).map((station) => station.id));
+  const ranked = rankStations(fillups, amountOf).map(([id]) => id);
+  const designated = ranked.filter((id) => designatedIds.has(id));
+  return designated.length > 0
+    ? { designated: true, ids: designated.slice(0, topStations) }
+    : { designated: false, ids: ranked.slice(0, topStations) };
+}
+
+/**
+ * The featured stations by gallons or dollars, then "Other" for the rest and for fill-ups with no
+ * station. Without designated stations, when "Other" would hold a single station, that station is
+ * shown instead.
  */
 export function stationSlices(
   fillups: Fillup[],
@@ -227,34 +275,30 @@ export function stationSlices(
   measure: Measure,
 ): Slice[] {
   const byId = new Map(stations.map((station) => [station.id, station]));
-  const totals = new Map<number, number>();
-  let unknown = 0;
-  for (const fillup of fillups) {
-    if (fillup.stationId === null) {
-      unknown += amountOf(fillup, measure);
-    } else {
-      totals.set(fillup.stationId, (totals.get(fillup.stationId) ?? 0) + amountOf(fillup, measure));
-    }
-  }
+  const unknown = fillups
+    .filter((fillup) => fillup.stationId === null)
+    .reduce((sum, fillup) => sum + amountOf(fillup, measure), 0);
+  const ranked = rankStations(fillups, (fillup) => amountOf(fillup, measure));
+  const featured = featuredStations(fillups, stations, (fillup) => amountOf(fillup, measure));
+  const featuredIds = new Set(featured.ids);
+  const shown =
+    !featured.designated && ranked.length <= topStations + 1 && unknown === 0
+      ? ranked
+      : ranked.filter(([id]) => featuredIds.has(id));
+  const labels = stationLabels(
+    shown.map(([id]) => id),
+    byId,
+  );
+  const slices: Slice[] = shown.map(([id, value], index) => ({
+    isOther: false,
+    key: `station-${id}`,
+    label: labels[index] ?? '',
+    slot: slots.get(id) ?? null,
+    value,
+  }));
 
-  const ranked = [...totals].toSorted(([idA, a], [idB, b]) => b - a || idA - idB);
-  const shown = ranked.length <= topStations + 1 && unknown === 0 ? ranked : ranked.slice(0, topStations);
-  const names = shown.map(([id]) => stationName(byId.get(id), id));
-  const slices: Slice[] = shown.map(([id, value], index) => {
-    const station = byId.get(id);
-    const name = names[index] ?? '';
-    const isShared = names.filter((other) => other === name).length > 1;
-    const place = station?.address ?? station?.city;
-    return {
-      isOther: false,
-      key: `station-${id}`,
-      label: isShared && place ? `${name} · ${place}` : name,
-      slot: slots.get(id) ?? null,
-      value,
-    };
-  });
-
-  const other = ranked.slice(shown.length).reduce((sum, [, value]) => sum + value, unknown);
+  const shownIds = new Set(shown.map(([id]) => id));
+  const other = ranked.filter(([id]) => !shownIds.has(id)).reduce((sum, [, value]) => sum + value, unknown);
   if (other > 0) {
     slices.push({ isOther: true, key: 'other', label: 'Other', slot: null, value: other });
   }
@@ -279,6 +323,113 @@ export function vehicleSlices(fillups: Fillup[], vehicles: Vehicle[], slots: Map
       slot: slots.get(id) ?? null,
       value,
     }));
+}
+
+export interface MonthRow {
+  /** yyyy-MM. */
+  month: string;
+  /** UTC midnight on the first of the month, in milliseconds. */
+  time: number;
+  total: number;
+  /** Total cost by vehicle id; a vehicle with nothing that month is left out. */
+  totals: Map<number, number>;
+}
+
+/** Total cost per month, oldest first, from the first fill-up's month to the last; empty months total 0. */
+export function monthlySpend(fillups: Fillup[]): MonthRow[] {
+  if (fillups.length === 0) {
+    return [];
+  }
+
+  const dates = fillups.map((fillup) => fillup.date).toSorted();
+  const monthIndex = (date: string): number => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+  const first = monthIndex(dates[0] ?? '');
+  const rows: MonthRow[] = [];
+  for (let index = first; index <= monthIndex(dates.at(-1) ?? ''); index++) {
+    const year = Math.floor(index / 12);
+    const month = (index % 12) + 1;
+    rows.push({
+      month: `${year}-${String(month).padStart(2, '0')}`,
+      time: Date.UTC(year, month - 1, 1),
+      total: 0,
+      totals: new Map(),
+    });
+  }
+
+  for (const fillup of fillups) {
+    const row = rows[monthIndex(fillup.date) - first];
+    if (row) {
+      row.total += fillup.totalCost;
+      row.totals.set(fillup.vehicleId, (row.totals.get(fillup.vehicleId) ?? 0) + fillup.totalCost);
+    }
+  }
+
+  return rows;
+}
+
+/** The grade key for fill-ups with no fuel type. */
+export const unknownGrade = '';
+
+export interface Grade {
+  gallons: number;
+  key: string;
+  label: string;
+}
+
+/** The fuel grades in these fill-ups, most gallons first. */
+export function fuelGrades(fillups: Fillup[]): Grade[] {
+  const gallons = new Map<string, number>();
+  for (const fillup of fillups) {
+    const key = fillup.fuelType ?? unknownGrade;
+    gallons.set(key, (gallons.get(key) ?? 0) + fillup.gallons);
+  }
+
+  return [...gallons]
+    .map(([key, total]) => ({ gallons: total, key, label: key === unknownGrade ? 'Not recorded' : key }))
+    .toSorted((a, b) => b.gallons - a.gallons || a.label.localeCompare(b.label));
+}
+
+export interface StationPrice {
+  fillups: number;
+  gallons: number;
+  key: string;
+  label: string;
+  /** Gallon-weighted price per gallon. */
+  price: number;
+  slot: Slot;
+  stationId: number;
+}
+
+/**
+ * The gallon-weighted price at each featured station for one fuel grade, cheapest first. The
+ * featured stations are picked by gallons of that grade.
+ */
+export function stationPrices(
+  fillups: Fillup[],
+  stations: Station[],
+  slots: Map<number, number>,
+  grade: string,
+): StationPrice[] {
+  const graded = fillups.filter((fillup) => (fillup.fuelType ?? unknownGrade) === grade);
+  const { ids } = featuredStations(graded, stations, (fillup) => fillup.gallons);
+  const labels = stationLabels(ids, new Map(stations.map((station) => [station.id, station])));
+
+  return ids
+    .map((id, index) => {
+      const visits = graded.filter((fillup) => fillup.stationId === id);
+      const gallons = visits.reduce((sum, fillup) => sum + fillup.gallons, 0);
+      const paid = visits.reduce((sum, fillup) => sum + fillup.pricePerGallon * fillup.gallons, 0);
+      return {
+        fillups: visits.length,
+        gallons,
+        key: `station-${id}`,
+        label: labels[index] ?? '',
+        price: paid / gallons,
+        slot: slots.get(id) ?? null,
+        stationId: id,
+      };
+    })
+    .toSorted((a, b) => a.price - b.price || a.stationId - b.stationId);
 }
 
 const monthSteps = [1, 2, 3, 6, 12, 24, 60];

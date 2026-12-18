@@ -67,7 +67,7 @@ export function DonutChart({ center, format, slices }: DonutProps): JSX.Element 
           </div>
         )}
       </div>
-      <ul aria-label="Legend" className="grid w-full gap-1.5 text-sm">
+      <ul aria-label="Legend" className="grid w-full min-w-0 grid-cols-1 gap-1.5 text-sm">
         {slices.map((slice) => (
           <li key={slice.key} className="flex items-center gap-2">
             <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="shrink-0">

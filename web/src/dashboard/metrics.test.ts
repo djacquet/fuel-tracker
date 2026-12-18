@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kpisOf, tanksByFillup } from '@/dashboard/metrics';
+import { costPerMileByVehicle, kpisOf, tanksByFillup } from '@/dashboard/metrics';
 import { makeFillup } from '@/test/fillup';
 
 const first = makeFillup({ id: 1, date: '2024-01-01', odometer: 1000, gallons: 10, totalCost: 40 });
@@ -71,5 +71,18 @@ describe('kpisOf', () => {
       gallons: 10,
       totalCost: 40,
     });
+  });
+});
+
+describe('costPerMileByVehicle', () => {
+  it('uses the KPI rule for each vehicle, and null for one without miles', () => {
+    const other = makeFillup({ id: 4, date: '2024-01-15', odometer: 50_000, vehicleId: 2 });
+
+    expect(costPerMileByVehicle([first, partial, full, other])).toEqual(
+      new Map([
+        [1, 40 / 300],
+        [2, null],
+      ]),
+    );
   });
 });

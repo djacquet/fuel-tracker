@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   combinedKey,
+  featuredStations,
+  fuelGrades,
+  monthlySpend,
   mpgPoints,
   mpgRows,
   priceRows,
+  stationPrices,
   stationSlices,
   timeTicks,
   toTime,
@@ -162,6 +166,84 @@ describe('stationSlices', () => {
     const slices = stationSlices([makeFillup({ gallons: 3 })], stations, new Map(), 'gallons');
 
     expect(slices).toEqual([{ isOther: true, key: 'other', label: 'Other', slot: null, value: 3 }]);
+  });
+
+  it('names only designated stations when some are designated, and folds the rest into Other', () => {
+    const designated = stations.map((item) => (item.id === 4 || item.id === 7 ? { ...item, isDesignated: true } : item));
+
+    expect(stationSlices(fillups, designated, new Map(), 'gallons').map((slice) => [slice.label, slice.value])).toEqual([
+      ['Shell', 4],
+      ['Exxon', 1],
+      ['Other', 23],
+    ]);
+  });
+});
+
+describe('featuredStations', () => {
+  const stations = [1, 2, 3, 4, 5, 6, 7].map((id) => ({ ...station(id, `Station ${id}`), isDesignated: id !== 1 }));
+  const fillups = [1, 2, 3, 4, 5, 6, 7].map((id) => makeFillup({ id, gallons: 10 - id, stationId: id }));
+
+  it('takes up to five designated stations, largest first', () => {
+    expect(featuredStations(fillups, stations, (fillup) => fillup.gallons)).toEqual({
+      designated: true,
+      ids: [2, 3, 4, 5, 6],
+    });
+  });
+
+  it('falls back to the top five when no designated station is in the fill-ups', () => {
+    const shown = fillups.filter((fillup) => fillup.stationId === 1);
+
+    expect(featuredStations(shown, stations, (fillup) => fillup.gallons)).toEqual({ designated: false, ids: [1] });
+  });
+});
+
+describe('monthlySpend', () => {
+  it('totals each month by vehicle and fills empty months with 0', () => {
+    const rows = monthlySpend([
+      makeFillup({ id: 1, date: '2023-11-20', totalCost: 30 }),
+      makeFillup({ id: 2, date: '2023-11-02', totalCost: 10, vehicleId: 2 }),
+      makeFillup({ id: 3, date: '2024-01-05', totalCost: 25 }),
+    ]);
+
+    expect(rows.map((row) => [row.month, row.total, Object.fromEntries(row.totals)])).toEqual([
+      ['2023-11', 40, { 1: 30, 2: 10 }],
+      ['2023-12', 0, {}],
+      ['2024-01', 25, { 1: 25 }],
+    ]);
+    expect(rows[1]?.time).toBe(Date.UTC(2023, 11, 1));
+  });
+
+  it('is empty without fill-ups', () => {
+    expect(monthlySpend([])).toEqual([]);
+  });
+});
+
+describe('station price comparison', () => {
+  const stations = [station(1, 'Costco'), station(2, 'Maverik')];
+  const fillups = [
+    makeFillup({ id: 1, fuelType: 'Regular', gallons: 9, pricePerGallon: 3, stationId: 1 }),
+    makeFillup({ id: 2, fuelType: 'Regular', gallons: 1, pricePerGallon: 4, stationId: 1 }),
+    makeFillup({ id: 3, fuelType: 'Regular', gallons: 2, pricePerGallon: 2.9, stationId: 2 }),
+    makeFillup({ id: 4, fuelType: 'UNL88', gallons: 3, pricePerGallon: 3.5, stationId: 2 }),
+    makeFillup({ id: 5, fuelType: null, gallons: 1, pricePerGallon: 5, stationId: 2 }),
+  ];
+
+  it('lists the grades, most gallons first', () => {
+    expect(fuelGrades(fillups)).toEqual([
+      { gallons: 12, key: 'Regular', label: 'Regular' },
+      { gallons: 3, key: 'UNL88', label: 'UNL88' },
+      { gallons: 1, key: '', label: 'Not recorded' },
+    ]);
+  });
+
+  it('weights each station price by gallons within one grade, cheapest first', () => {
+    expect(stationPrices(fillups, stations, new Map([[1, 0]]), 'Regular')).toEqual([
+      { fillups: 1, gallons: 2, key: 'station-2', label: 'Maverik', price: 2.9, slot: null, stationId: 2 },
+      { fillups: 2, gallons: 10, key: 'station-1', label: 'Costco', price: 3.1, slot: 0, stationId: 1 },
+    ]);
+    expect(stationPrices(fillups, stations, new Map(), 'UNL88').map((bar) => [bar.label, bar.price])).toEqual([
+      ['Maverik', 3.5],
+    ]);
   });
 });
 

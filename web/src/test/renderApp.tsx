@@ -63,6 +63,10 @@ export function stubApi(responses: Record<string, { status?: number; body: unkno
         return new Response(null, { status: 404 });
       }
 
+      if (response.status === 204) {
+        return new Response(null, { status: 204 });
+      }
+
       return new Response(JSON.stringify(response.body), {
         headers: { 'Content-Type': 'application/json' },
         status: response.status ?? 200,

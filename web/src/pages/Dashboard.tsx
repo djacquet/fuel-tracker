@@ -9,12 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { stationSlots, vehicleSlots } from '@/dashboard/colors';
 import { FilterBar } from '@/dashboard/FilterBar';
 import { filterFillups, localToday, parseFilters, toSearchParams, yearsOf, type Filters } from '@/dashboard/filters';
-import { KpiTiles } from '@/dashboard/KpiTiles';
-import { kpisOf, tanksByFillup } from '@/dashboard/metrics';
-import { MpgChart } from '@/dashboard/MpgChart';
-import { PriceChart } from '@/dashboard/PriceChart';
-import { StationChart } from '@/dashboard/StationChart';
-import { VehicleCostChart } from '@/dashboard/VehicleCostChart';
+import { tanksByFillup } from '@/dashboard/metrics';
+import { Overview } from '@/dashboard/Overview';
 import type { Fillup, Station, Vehicle } from '@/lib/api';
 import { useFillups, useStations, useVehicles } from '@/lib/queries';
 import { readUnits, saveUnits, type Units } from '@/lib/units';
@@ -106,28 +102,17 @@ function Garage({ fillups, stations, vehicles }: GarageProps): JSX.Element {
         years={years}
       />
       {shown.length > 0 ? (
-        <>
-          <KpiTiles kpis={kpisOf(shown, tanks)} units={units} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <PriceChart
-              fillups={shown}
-              slots={vehicleColors}
-              stations={stations}
-              units={units}
-              vehicles={shownVehicles}
-            />
-            <StationChart fillups={shown} slots={stationColors} stations={stations} units={units} />
-            <MpgChart
-              all={fillups}
-              fillups={shown}
-              slots={vehicleColors}
-              tanks={tanks}
-              units={units}
-              vehicles={shownVehicles}
-            />
-            <VehicleCostChart fillups={shown} slots={vehicleColors} vehicles={shownVehicles} />
-          </div>
-        </>
+        <Overview
+          all={fillups}
+          byVehicle
+          shown={shown}
+          stationColors={stationColors}
+          stations={stations}
+          tanks={tanks}
+          units={units}
+          vehicleColors={vehicleColors}
+          vehicles={shownVehicles}
+        />
       ) : (
         <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <p>{fillups.length === 0 ? 'No fill-ups yet.' : 'No fill-ups match these filters.'}</p>
@@ -143,7 +128,11 @@ function Garage({ fillups, stations, vehicles }: GarageProps): JSX.Element {
           <CardTitle>Vehicles</CardTitle>
         </CardHeader>
         <CardContent>
-          <VehicleTable vehicles={shownVehicles} counts={countByVehicle(shown)} />
+          <VehicleTable
+            counts={countByVehicle(shown)}
+            search={toSearchParams({ ...filters, vehicleIds: [] }).toString()}
+            vehicles={shownVehicles}
+          />
         </CardContent>
       </Card>
     </>
@@ -152,10 +141,12 @@ function Garage({ fillups, stations, vehicles }: GarageProps): JSX.Element {
 
 interface VehicleTableProps {
   counts: Map<number, number>;
+  /** The date range, carried to the vehicle page. */
+  search: string;
   vehicles: Vehicle[];
 }
 
-function VehicleTable({ counts, vehicles }: VehicleTableProps): JSX.Element {
+function VehicleTable({ counts, search, vehicles }: VehicleTableProps): JSX.Element {
   return (
     <Table>
       <TableHeader>
@@ -169,7 +160,11 @@ function VehicleTable({ counts, vehicles }: VehicleTableProps): JSX.Element {
       <TableBody>
         {vehicles.map((vehicle) => (
           <TableRow key={vehicle.id}>
-            <TableCell className="font-medium">{vehicle.name}</TableCell>
+            <TableCell className="font-medium">
+              <Link className="underline-offset-4 hover:underline" to={{ pathname: `/vehicles/${vehicle.id}`, search }}>
+                {vehicle.name}
+              </Link>
+            </TableCell>
             <TableCell>
               <Badge variant="secondary" className="capitalize">
                 {vehicle.type}
