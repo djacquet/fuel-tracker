@@ -196,7 +196,12 @@ function MergeStationForm({ onDone, station, stations }: MergeStationFormProps):
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" variant="destructive" disabled={target === '' || merge.isPending}>
+        <Button
+          type="submit"
+          variant="destructive"
+          className="disabled:bg-muted disabled:text-muted-foreground dark:disabled:bg-muted"
+          disabled={target === '' || merge.isPending}
+        >
           Merge
         </Button>
       </DialogFooter>

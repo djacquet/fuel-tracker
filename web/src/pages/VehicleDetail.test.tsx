@@ -12,6 +12,7 @@ vi.mock('@/lib/firebase', () => ({ auth: { currentUser: null } }));
 const vehicles: Vehicle[] = [
   { archived: false, fuelGrade: 'UNL88', id: 1, make: 'Honda', model: 'NC750X', name: 'NC750X', type: 'motorcycle', year: 2019 },
   { archived: false, fuelGrade: null, id: 2, make: null, model: null, name: 'Outback', type: 'car', year: null },
+  { archived: false, fuelGrade: null, id: 3, make: 'Subaru', model: 'Outback', name: '2020 Subaru Outback', type: 'car', year: 2020 },
 ];
 const fillups = [
   makeFillup({ id: 1, date: '2023-06-01', odometer: 1000, totalCost: 8 }),
@@ -52,6 +53,19 @@ describe('Vehicle detail', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Date range' }), 'all');
     expect(screen.getByText('Total spent').nextSibling).toHaveTextContent('$15.00');
+  });
+
+  it('shows year, make and model only when they differ from the name', async () => {
+    renderVehicle('1');
+
+    expect(await screen.findByText('2019 Honda NC750X', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('does not repeat the name as its year, make and model', async () => {
+    renderVehicle('3');
+
+    await screen.findByRole('heading', { level: 1, name: '2020 Subaru Outback' });
+    expect(screen.queryByText('2020 Subaru Outback', { selector: 'span' })).not.toBeInTheDocument();
   });
 
   it('says when the vehicle does not exist', async () => {

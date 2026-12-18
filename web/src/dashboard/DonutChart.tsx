@@ -28,59 +28,61 @@ export function DonutChart({ center, format, slices }: DonutProps): JSX.Element 
   const byLabel = new Map(slices.map((slice) => [slice.label, slice]));
 
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-      <div className="relative size-48 shrink-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey={(datum: Datum) => datum.value}
-              nameKey={(datum: Datum) => datum.label}
-              innerRadius="62%"
-              outerRadius="100%"
-              startAngle={90}
-              endAngle={-270}
-              stroke="var(--card)"
-              strokeWidth={2}
-              isAnimationActive={false}
-            />
-            <Tooltip
-              isAnimationActive={false}
-              content={({ active, payload }) => {
-                const slice = active ? byLabel.get(String(payload[0]?.name)) : undefined;
-                return slice ? (
-                  <div className="rounded-lg bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10">
-                    <p>
-                      <span className="font-semibold">{format(slice.value)}</span>{' '}
-                      <span className="text-muted-foreground">{formatShare(slice.value / total)}</span>
-                    </p>
-                    <p className="text-muted-foreground">{slice.label}</p>
-                  </div>
-                ) : null;
-              }}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-        {center && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            {center}
-          </div>
-        )}
+    <div className="@container">
+      <div className="flex flex-col items-center gap-4 @xl:flex-row">
+        <div className="relative size-48 shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey={(datum: Datum) => datum.value}
+                nameKey={(datum: Datum) => datum.label}
+                innerRadius="62%"
+                outerRadius="100%"
+                startAngle={90}
+                endAngle={-270}
+                stroke="var(--card)"
+                strokeWidth={2}
+                isAnimationActive={false}
+              />
+              <Tooltip
+                isAnimationActive={false}
+                content={({ active, payload }) => {
+                  const slice = active ? byLabel.get(String(payload[0]?.name)) : undefined;
+                  return slice ? (
+                    <div className="rounded-lg bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10">
+                      <p>
+                        <span className="font-semibold">{format(slice.value)}</span>{' '}
+                        <span className="text-muted-foreground">{formatShare(slice.value / total)}</span>
+                      </p>
+                      <p className="text-muted-foreground">{slice.label}</p>
+                    </div>
+                  ) : null;
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+          {center && (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+              {center}
+            </div>
+          )}
+        </div>
+        <ul aria-label="Legend" className="grid w-full min-w-0 grid-cols-1 gap-1.5 text-sm">
+          {slices.map((slice) => (
+            <li key={slice.key} className="flex items-center gap-2">
+              <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="shrink-0">
+                <rect width="10" height="10" rx="2" fill={colorOf(slice)} />
+              </svg>
+              <span className="min-w-0 flex-1 break-words" title={slice.label}>
+                {slice.label}
+              </span>
+              <span className="tabular-nums">{format(slice.value)}</span>
+              <span className="w-10 text-right text-muted-foreground tabular-nums">{formatShare(slice.value / total)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul aria-label="Legend" className="grid w-full min-w-0 grid-cols-1 gap-1.5 text-sm">
-        {slices.map((slice) => (
-          <li key={slice.key} className="flex items-center gap-2">
-            <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="shrink-0">
-              <rect width="10" height="10" rx="2" fill={colorOf(slice)} />
-            </svg>
-            <span className="min-w-0 flex-1 truncate" title={slice.label}>
-              {slice.label}
-            </span>
-            <span className="tabular-nums">{format(slice.value)}</span>
-            <span className="w-10 text-right text-muted-foreground tabular-nums">{formatShare(slice.value / total)}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
