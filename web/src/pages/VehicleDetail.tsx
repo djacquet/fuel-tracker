@@ -80,7 +80,7 @@ function VehicleGarage({ fillups, stations, vehicle, vehicles }: VehicleGaragePr
         <Badge variant="secondary" className="capitalize">
           {vehicle.type}
         </Badge>
-        {details && <span>{details}</span>}
+        {details && details !== vehicle.name && <span>{details}</span>}
         {vehicle.fuelGrade && <span>· {vehicle.fuelGrade}</span>}
       </div>
       <FilterBar
