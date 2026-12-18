@@ -37,6 +37,14 @@ Export your fuel logs from the GasBuddy app one year at a time (Settings → Pro
 
 To try it without your own data, use `db/samples/mileage-import.csv`. Demo mode is read-only and has no import.
 
+## Fill-ups, stations and vehicles
+
+- **Fill-ups:** sort, filter and search every fill-up. Signed-in users can add, edit and delete them by hand; the import rules apply, and MPG is recomputed for the vehicle.
+- **Stations:** visits, gallons and average price per station. Give a station a nickname, mark it as designated so the dashboard's station charts feature it, or merge a duplicate into another station. A merge cannot be undone.
+- **Vehicles:** choose a vehicle on the dashboard to see its charts and fill-ups.
+
+A fill-up deleted by hand, or one whose date or odometer was edited, comes back if you import the same GasBuddy file again. See `docs/adr/0009-station-merge-and-hand-edits.md`.
+
 ## Tests
 
 ```powershell

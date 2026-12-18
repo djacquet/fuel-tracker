@@ -69,7 +69,7 @@ All data enters through a CSV import that maps GasBuddy's export columns to one 
 |-|-|
 |`users`|id (Firebase uid, PK), display\_name, units, is\_demo, created\_at|
 |`vehicles`|id, user\_id → users, name, type (car / motorcycle), year, make, model, fuel\_grade, archived|
-|`stations`|id, user\_id → users, gasbuddy\_station\_id, name, brand, address, city, state, lat, lng, nickname, is\_designated|
+|`stations`|id, user\_id → users, gasbuddy\_station\_id, name, brand, address, city, state, lat, lng, nickname, is\_designated, merged\_into\_id → stations|
 |`fillups`|id, vehicle\_id → vehicles, station\_id → stations, date, odometer, gallons, price\_per\_gallon, total\_cost, currency, fuel\_type, is\_full, missed\_previous, gasbuddy\_mpg, notes, mpg\*, miles\_driven\*, cost\_per\_mile\*|
 |`fix\\\_proposals`|id, fillup\_id → fillups, field, old\_value, new\_value, reason, status, decided\_at|
 |`insights`|id, user\_id → users, text, chart\_spec (jsonb), created\_at|
@@ -93,16 +93,16 @@ The dashboard holds your four charts plus three additions, all driven by one sha
 |Fuel cost by vehicle|Pie (donut)|sum of totalCost per vehicle|Center label shows the total for the range|
 |Monthly spend|Stacked bar|totalCost per month, stacked by vehicle|Added: answers "what does driving cost me per month"|
 |Cost per mile|KPI tiles|totalCost / milesDriven per vehicle|Added: one number per vehicle, the most useful comparison|
-|Station price comparison|Bar|average price paid at each designated station|Added: shows whether your "cheap" station really is|
+|Station price comparison|Bar|average price paid at each designated station, per fuel grade|Added: shows whether your "cheap" station really is; the top 5 stations by gallons when no designated station sold that grade in range|
 
 **Screens**
 
 1. **Landing**: what it is, "Try the demo", "Sign in".
 2. **Dashboard**: filter bar, KPI row (total spent, gallons, average MPG, cost per mile), chart grid, assistant panel on the right. Each chart has a Chart/Table switch, and a vehicle or station keeps its color under any filter.
 3. **Vehicle detail**: same charts scoped to one vehicle, plus its fill-up table.
-4. **Fill-ups**: sortable, filterable table (TanStack Table); add, edit and delete by hand.
+4. **Fill-ups**: sortable, filterable table (TanStack Table); add, edit and delete by hand with the import rules (read-only in the demo).
 5. **Import**: the four-step CSV wizard.
-6. **Stations**: list of stations from your data; rename, merge duplicates, mark as designated.
+6. **Stations**: list of stations from your data; rename (a nickname over the GasBuddy name), merge duplicates, mark as designated. See ADR 0009.
 7. **Settings**: units, account, delete my data.
 
 **Pie charts.** Keep the two pies, since you asked for them, but cap the slices and use donuts. Past five or six slices, pies get hard to read, so the station chart groups everything else into "Other."
