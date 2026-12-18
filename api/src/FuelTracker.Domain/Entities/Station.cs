@@ -25,4 +25,7 @@ public sealed class Station
     public string? Nickname { get; set; }
 
     public bool IsDesignated { get; set; }
+
+    /// <summary>The station this one was merged into. A merged station is hidden, and imports of its GasBuddy id land on the target.</summary>
+    public long? MergedIntoId { get; set; }
 }

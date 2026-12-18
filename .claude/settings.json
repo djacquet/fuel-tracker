@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./api/**/Migrations/*.Designer.cs)",
+      "Read(./api/**/Migrations/*ModelSnapshot.cs)",
+      "Read(./web/package-lock.json)",
+      "Read(./**/bin/**)",
+      "Read(./**/obj/**)"
+    ]
+  }
+}

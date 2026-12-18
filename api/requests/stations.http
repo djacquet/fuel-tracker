@@ -1,0 +1,128 @@
+# Set firebaseApiKey in http-client.private.env.json (gitignored).
+# Needs the Email/Password provider enabled in Firebase Auth.
+# PATCH takes both fields: null leaves a field as it is, and an empty nickname clears it.
+
+### 1. Create a temporary email user (signed-in, so it may write)
+POST https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{
+  "email": "http-client-{{$random.uuid}}@example.com",
+  "password": "{{$random.alphanumeric(24)}}",
+  "returnSecureToken": true
+}
+
+> {%
+  client.global.set("userToken", response.body.idToken);
+%}
+
+### 2. Import two fill-ups at two stations
+POST {{apiHost}}/imports
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "rows": [
+    {
+      "file": "example.csv",
+      "rowNumber": 2,
+      "date": "2024-09-07",
+      "vehicle": "2019 Honda NC750X",
+      "location": "Sinclair",
+      "stationLink": "https://www.gasbuddy.com/station/87591",
+      "address": "100 Example St",
+      "city": "Springfield",
+      "state": "UT",
+      "totalCost": 8.26,
+      "currency": "USD",
+      "fuelType": "UNL88",
+      "quantity": 1.967,
+      "unit": "gallons",
+      "unitPrice": 4.20,
+      "odometer": 2031,
+      "fuelEconomy": null,
+      "fuelEconomyUnit": null,
+      "isFull": true,
+      "notes": null
+    },
+    {
+      "file": "example.csv",
+      "rowNumber": 3,
+      "date": "2023-08-19",
+      "vehicle": "2019 Honda NC750X",
+      "location": "Sinclair #2",
+      "stationLink": "https://www.gasbuddy.com/station/87592",
+      "address": "102 Example St",
+      "city": "Springfield",
+      "state": "UT",
+      "totalCost": 13.43,
+      "currency": "USD",
+      "fuelType": "UNL88",
+      "quantity": 2.965,
+      "unit": "gallons",
+      "unitPrice": 4.53,
+      "odometer": 1888,
+      "fuelEconomy": null,
+      "fuelEconomyUnit": null,
+      "isFull": true,
+      "notes": null
+    }
+  ],
+  "vehicles": [
+    { "name": "2019 Honda NC750X", "vehicleId": null, "type": "motorcycle" }
+  ]
+}
+
+### 3. Station ids (sorted by name: Sinclair, then Sinclair #2)
+GET {{apiHost}}/stations
+Authorization: Bearer {{userToken}}
+
+> {%
+  client.global.set("stationId", response.body[0].id);
+  client.global.set("duplicateId", response.body[1].id);
+%}
+
+### 4. Nickname and designate a station
+PATCH {{apiHost}}/stations/{{stationId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "nickname": "Usual Sinclair", "isDesignated": true }
+
+### 5. Merge the duplicate into it: its fill-ups move, and it leaves the list
+POST {{apiHost}}/stations/{{duplicateId}}/merge
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "intoStationId": {{stationId}} }
+
+###
+GET {{apiHost}}/stations
+Authorization: Bearer {{userToken}}
+
+### 6. A merged station cannot be changed: expect 404
+PATCH {{apiHost}}/stations/{{duplicateId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "nickname": null, "isDesignated": true }
+
+### 7. Merging a station into itself: expect 400
+POST {{apiHost}}/stations/{{stationId}}/merge
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "intoStationId": {{stationId}} }
+
+### 8. Clear the nickname, keep the flag
+PATCH {{apiHost}}/stations/{{stationId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "nickname": "", "isDesignated": null }
+
+### 9. Delete the temporary user (its rows stay in the database)
+POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "idToken": "{{userToken}}" }

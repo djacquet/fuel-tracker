@@ -4,8 +4,10 @@ A React + TypeScript dashboard for years of GasBuddy fill-up logs: price, MPG an
 spending per vehicle, plus an AI agent that answers questions about the data and
 audits imports. Anonymous visitors get a read-only demo garage (2 cars + 1 motorcycle).
 
-The full design is in `docs/design.md`. Read it before starting a milestone, and
-follow it unless the user says otherwise. If the design and the code disagree, ask.
+The full design is in `docs/design.md`. Before starting a milestone, list its headings
+and read the Milestones section plus only the sections that milestone touches; read the
+whole file only when the plan needs it. Follow it unless the user says otherwise. If the
+design and the code disagree, ask.
 
 ## Repository layout
 
@@ -42,11 +44,11 @@ docs/     design.md, ADRs, screenshots
 Fill these in as each piece is created, and keep them current.
 
 - Web dev server: `cd web && npm run dev`
-- Web tests: `cd web && npm test`
-- Web lint and build: `cd web && npm run lint && npm run build`
+- Web tests: `cd web && npm test -- --reporter=dot`
+- Web lint and build: `cd web && npm run lint && npm run build -- --logLevel warn`
 - Local database: `docker compose up -d --wait` (needs `.env`, see `.env.example`)
 - API run: `cd api && dotnet run --project src/FuelTracker.Api`
-- API tests: `cd api && dotnet test`
+- API tests: `cd api && dotnet test --nologo --no-progress`
 - First-time tools: `cd api && dotnet tool restore`
 - New migration: `cd api && dotnet ef migrations add <Name> -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api`
 - Apply migrations: `cd api && dotnet ef database update -p src/FuelTracker.Infrastructure -s src/FuelTracker.Api`
@@ -115,6 +117,10 @@ Fuel Economy Unit, Fillup, Notes`
 ## How to work
 
 - One milestone per session. Plan first, wait for approval, then build.
+- Use the `test-runner` agent (`.claude/agents/test-runner.md`) for every test, lint and
+  build run; it reports only failures.
+- For searches that span both api/ and web/, or more than a few files, use the Explore
+  agent and keep only its conclusions.
 - After each milestone: all tests pass, update the Commands section and README,
   and suggest a commit message.
 - When a decision isn't covered by `docs/design.md`, propose options and ask rather

@@ -80,7 +80,7 @@ public sealed class ImportService(
 
         IReadOnlyList<Fillup> current = await fillups.ListForUpdateAsync(userId, rowsForExisting.Keys, cancellationToken);
         ILookup<long, Fillup> currentByVehicle = current.ToLookup(f => f.VehicleId);
-        StationResolver stationResolver = new(userId, await stations.ListAsync(userId, cancellationToken));
+        StationResolver stationResolver = new(userId, await stations.ListWithMergedAsync(userId, cancellationToken));
         List<string> vehiclesCreated = [];
         int inserted = 0;
 

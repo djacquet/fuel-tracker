@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Import;
 using FuelTracker.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
@@ -10,7 +11,8 @@ namespace FuelTracker.Infrastructure.Import;
 
 /// <summary>
 /// Replaces the demo garage with the anonymized CSVs in a folder, imported through <see cref="ImportService"/>
-/// so derived fields come from the same code as user imports. The folder's demo.json sets each vehicle's type.
+/// so derived fields come from the same code as user imports. The folder's demo.json sets each vehicle's type,
+/// and the nickname and designated flag of the stations it lists.
 /// </summary>
 public sealed class DemoSeeder(
     FuelTrackerDbContext context,
@@ -56,6 +58,7 @@ public sealed class DemoSeeder(
             throw new InvalidOperationException("The demo data has rows that did not import; fix them and seed again.");
         }
 
+        await ApplyStationsAsync(manifest.Stations ?? [], cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         logger.LogInformation(
             "Seeded the demo garage: {Inserted} fill-ups, vehicles {Vehicles}, {Stations} stations.",
@@ -65,7 +68,35 @@ public sealed class DemoSeeder(
         return result;
     }
 
-    private sealed record DemoManifest(IReadOnlyList<DemoVehicle> Vehicles);
+    /// <summary>Sets the nickname and designated flag that demo.json gives a station, by GasBuddy station id.</summary>
+    private async Task ApplyStationsAsync(IReadOnlyList<DemoStation> manifestStations, CancellationToken cancellationToken)
+    {
+        if (manifestStations.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<string, Station> byGasBuddyId = await context.Stations
+            .Where(s => s.UserId == User.DemoUserId && s.GasBuddyStationId != null)
+            .ToDictionaryAsync(s => s.GasBuddyStationId!, StringComparer.Ordinal, cancellationToken);
+        foreach (DemoStation manifestStation in manifestStations)
+        {
+            if (!byGasBuddyId.TryGetValue(manifestStation.GasBuddyStationId, out Station? station))
+            {
+                throw new InvalidOperationException(
+                    $"{ManifestFile} names station {manifestStation.GasBuddyStationId}, which no demo fill-up uses.");
+            }
+
+            station.Nickname = manifestStation.Nickname;
+            station.IsDesignated = manifestStation.Designated;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private sealed record DemoManifest(IReadOnlyList<DemoVehicle> Vehicles, IReadOnlyList<DemoStation>? Stations);
 
     private sealed record DemoVehicle(string Name, VehicleType Type);
+
+    private sealed record DemoStation(string GasBuddyStationId, string? Nickname, bool Designated);
 }
