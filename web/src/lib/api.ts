@@ -132,12 +132,35 @@ const problemSchema = z.object({
   errors: z.record(z.string(), z.array(z.string())).optional(),
 });
 
+/** A fill-up as entered by hand; matches CreateFillupRequest and UpdateFillupRequest in the API. */
+export interface FillupInput {
+  stationId: number | null;
+  date: string;
+  odometer: number;
+  gallons: number;
+  pricePerGallon: number;
+  totalCost: number;
+  fuelType: string | null;
+  isFull: boolean;
+  missedPrevious: boolean;
+  notes: string | null;
+}
+
+/** A null field is left as it is; an empty nickname clears it. */
+export interface StationChanges {
+  nickname: string | null;
+  isDesignated: boolean | null;
+}
+
 export class ApiError extends Error {
+  /** Rule failures by camelCase field name, from a 400 ValidationProblem. */
+  readonly fieldErrors: Record<string, string[]>;
   readonly status: number;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, fieldErrors: Record<string, string[]> = {}) {
     super(message);
     this.name = 'ApiError';
+    this.fieldErrors = fieldErrors;
     this.status = status;
   }
 }
@@ -160,6 +183,27 @@ export async function fetchFillups(): Promise<Fillup[]> {
 
 export async function postImport(request: ImportRequest): Promise<ImportResult> {
   return importResultSchema.parse(await postJson('/imports', request));
+}
+
+export async function createFillup(vehicleId: number, input: FillupInput): Promise<Fillup> {
+  return fillupSchema.parse(await postJson('/fillups', { vehicleId, ...input }));
+}
+
+export async function updateFillup(id: number, input: FillupInput): Promise<Fillup> {
+  return fillupSchema.parse(await putJson(`/fillups/${id}`, input));
+}
+
+export async function deleteFillup(id: number): Promise<void> {
+  await deleteJson(`/fillups/${id}`);
+}
+
+export async function updateStation(id: number, changes: StationChanges): Promise<Station> {
+  return stationSchema.parse(await patchJson(`/stations/${id}`, changes));
+}
+
+/** Moves a station's fill-ups to another and hides it; returns the station it was merged into. */
+export async function mergeStation(id: number, intoStationId: number): Promise<Station> {
+  return stationSchema.parse(await postJson(`/stations/${id}/merge`, { intoStationId }));
 }
 
 /** Trades a Turnstile token for the pass that lets the current anonymous user read the demo garage. */
@@ -203,28 +247,55 @@ async function getJson(path: string): Promise<unknown> {
 }
 
 async function postJson(path: string, body: unknown): Promise<unknown> {
-  const response = await fetch(new URL(path, env.VITE_API_BASE_URL), {
-    method: 'POST',
-    headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new ApiError(await problemMessage(response, `POST ${path}`), response.status);
-  }
-
-  return response.json();
+  return sendJson('POST', path, body);
 }
 
-async function problemMessage(response: Response, request: string): Promise<string> {
-  const fallback = `${request} failed with status ${response.status}`;
+async function putJson(path: string, body: unknown): Promise<unknown> {
+  return sendJson('PUT', path, body);
+}
+
+async function patchJson(path: string, body: unknown): Promise<unknown> {
+  return sendJson('PATCH', path, body);
+}
+
+async function deleteJson(path: string): Promise<unknown> {
+  return sendJson('DELETE', path);
+}
+
+/** Writes are never sent with the demo pass, so the API refuses them for demo users. */
+async function sendJson(method: string, path: string, body?: unknown): Promise<unknown> {
+  const response = await fetch(new URL(path, env.VITE_API_BASE_URL), {
+    method,
+    headers: { ...(await authHeaders()), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+  if (!response.ok) {
+    const problem = await readProblem(response, `${method} ${path}`);
+    throw new ApiError(problem.message, response.status, problem.fieldErrors);
+  }
+
+  return response.status === 204 ? null : response.json();
+}
+
+interface Problem {
+  fieldErrors: Record<string, string[]>;
+  message: string;
+}
+
+async function readProblem(response: Response, request: string): Promise<Problem> {
+  const fallback = { fieldErrors: {}, message: `${request} failed with status ${response.status}` };
   try {
     const problem = problemSchema.safeParse(await response.json());
     if (!problem.success) {
       return fallback;
     }
 
-    const details = Object.values(problem.data.errors ?? {}).flat();
-    return details.length > 0 ? details.join(' ') : (problem.data.title ?? fallback);
+    const fieldErrors = problem.data.errors ?? {};
+    const details = Object.values(fieldErrors).flat();
+    return {
+      fieldErrors,
+      message: details.length > 0 ? details.join(' ') : (problem.data.title ?? fallback.message),
+    };
   } catch {
     return fallback;
   }

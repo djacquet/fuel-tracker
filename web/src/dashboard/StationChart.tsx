@@ -1,6 +1,6 @@
 import { useMemo, useState, type JSX } from 'react';
 import { ChartCard } from '@/dashboard/ChartCard';
-import { stationSlices, topStations, type Measure } from '@/dashboard/charts';
+import { featuredStations, stationSlices, topStations, type Measure } from '@/dashboard/charts';
 import { DonutChart, SliceTable } from '@/dashboard/DonutChart';
 import { amountFormatter, formatOneDecimal } from '@/dashboard/format';
 import { Segmented } from '@/dashboard/Segmented';
@@ -23,13 +23,18 @@ export function StationChart({ fillups, slots, stations, units }: StationChartPr
       ),
     [fillups, measure, slots, stations, units],
   );
+  const designated = useMemo(
+    () => featuredStations(fillups, stations, (fillup) => fillup.gallons).designated,
+    [fillups, stations],
+  );
   const volume = units === 'us' ? 'Gallons' : 'Liters';
   const format = measure === 'cost' ? amountFormatter(slices.map((slice) => slice.value)) : formatOneDecimal;
+  const by = measure === 'cost' ? 'dollars' : volume.toLowerCase();
 
   return (
     <ChartCard
       title="Fuel by station"
-      description={`Top ${topStations} stations by ${measure === 'cost' ? 'dollars' : volume.toLowerCase()}`}
+      description={designated ? `Designated stations by ${by}` : `Top ${topStations} stations by ${by}`}
       controls={
         <Segmented
           label="Station amount"

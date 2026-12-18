@@ -45,6 +45,22 @@ export function tanksByFillup(fillups: Fillup[]): Map<number, Tank> {
   return tanks;
 }
 
+/** Cost per mile for each vehicle in these fill-ups, by the KPI tile's rule; null without miles driven. */
+export function costPerMileByVehicle(fillups: Fillup[]): Map<number, number | null> {
+  const totals = new Map<number, { cost: number; miles: number }>();
+  for (const fillup of fillups) {
+    const total = totals.get(fillup.vehicleId) ?? { cost: 0, miles: 0 };
+    if (fillup.milesDriven !== null) {
+      total.cost += fillup.totalCost;
+      total.miles += fillup.milesDriven;
+    }
+
+    totals.set(fillup.vehicleId, total);
+  }
+
+  return new Map([...totals].map(([id, { cost, miles }]) => [id, miles > 0 ? cost / miles : null]));
+}
+
 /**
  * Average MPG is total miles over total gallons, not an average of MPG values. Cost per mile
  * counts only fill-ups with miles driven, so a vehicle's first fill-up doesn't skew it.

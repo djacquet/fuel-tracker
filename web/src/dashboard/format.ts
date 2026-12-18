@@ -4,6 +4,14 @@ const oneDecimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, mi
 const upToOneDecimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0, style: 'percent' });
 const longDate = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC', year: 'numeric' });
+const dollarsPerDistance = new Intl.NumberFormat('en-US', {
+  currency: 'USD',
+  maximumFractionDigits: 3,
+  minimumFractionDigits: 3,
+  style: 'currency',
+});
+const wholeNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const longMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC', year: 'numeric' });
 const monthTick = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC', year: '2-digit' });
 const yearTick = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric' });
 
@@ -36,6 +44,25 @@ export function formatShare(value: number): string {
 
 export function formatDate(time: number): string {
   return longDate.format(time);
+}
+
+/** A yyyy-MM-dd date, such as "Jan 1, 2024". */
+export function formatDay(date: string): string {
+  return longDate.format(Date.parse(`${date}T00:00:00Z`));
+}
+
+/** "Jan 2024". */
+export function formatMonth(time: number): string {
+  return longMonth.format(time);
+}
+
+/** Dollars to three places, as cost per mile needs. */
+export function formatCostPerDistance(value: number): string {
+  return dollarsPerDistance.format(value);
+}
+
+export function formatWhole(value: number): string {
+  return wholeNumber.format(value);
 }
 
 /** "Jan 24" between years, "2024" when ticks are a year or more apart. */

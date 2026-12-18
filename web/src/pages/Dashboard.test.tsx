@@ -246,6 +246,25 @@ describe('Dashboard charts', () => {
     expect(cells(chart)).toEqual(['Jan 20, 2024', '2019 Honda NC750X', '70.0', '70.0', '']);
   });
 
+  it('tables monthly spend by vehicle, newest month first', async () => {
+    const chart = await openTable('Monthly spend');
+
+    expect(cells(chart)).toEqual([
+      'Feb 2024', '$0.00', '$35.00', '$35.00',
+      'Jan 2024', '$15.00', '$0.00', '$15.00',
+    ]);
+  });
+
+  it('links each vehicle to its page with the date range', async () => {
+    stubApi({ 'GET /vehicles': { body: vehicles }, 'GET /stations': { body: stations }, 'GET /fillups': { body: garage } });
+    renderDashboard({}, '?range=2024&vehicle=1');
+
+    expect(await screen.findByRole('link', { name: '2019 Honda NC750X' })).toHaveAttribute(
+      'href',
+      '/vehicles/1?range=2024',
+    );
+  });
+
   it('keeps a vehicle its color when the others are filtered out', async () => {
     stubApi({ 'GET /vehicles': { body: vehicles }, 'GET /stations': { body: stations }, 'GET /fillups': { body: garage } });
     renderDashboard({}, '?vehicle=2');
