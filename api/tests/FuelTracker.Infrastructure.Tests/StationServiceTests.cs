@@ -2,6 +2,7 @@ using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Fillups;
 using FuelTracker.Domain.Import;
 using FuelTracker.Infrastructure.Fillups;
+using FuelTracker.Infrastructure.Realtime;
 using FuelTracker.Infrastructure.Repositories;
 using FuelTracker.Infrastructure.Stations;
 using Microsoft.Extensions.DependencyInjection;
@@ -133,6 +134,30 @@ public class StationServiceTests(PostgresFixture database)
         await scope.ServiceProvider.GetRequiredService<UserRepository>().DeleteDataAsync(userId, TestContext.Current.CancellationToken);
         Assert.Empty(await scope.ServiceProvider.GetRequiredService<StationRepository>()
             .ListWithMergedAsync(userId, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Station_changes_publish_after_they_commit_and_refusals_publish_nothing()
+    {
+        string userId = Sample.NewUserId();
+        await database.ImportAsync(userId, await Sample.ReadRowsAsync());
+        IReadOnlyList<Station> stations = await database.StationsAsync(userId);
+        int published = database.Realtime.For(userId).Count;
+
+        await UpdateAsync(userId, stations[0].Id, new StationChanges("Home", true));
+        await MergeAsync(userId, stations[0].Id, stations[1].Id);
+        await MergeAsync(userId, stations[1].Id, stations[1].Id);
+        await MergeAsync(userId, stations[0].Id, stations[2].Id);
+        await UpdateAsync(userId, stations[0].Id, new StationChanges("x", null));
+
+        Published[] events = [.. database.Realtime.For(userId).Skip(published)];
+        Assert.Equal(2, events.Length);
+        Assert.All(events, e =>
+        {
+            FillupChanged changed = Assert.IsType<FillupChanged>(e.Event);
+            Assert.Equal((RealtimeChannel.Fillups, FillupChangeAction.Stations, null), (e.Channel, changed.Action, changed.FillupId));
+            Assert.Empty(changed.VehicleIds);
+        });
     }
 
     /// <summary>The two stations with the most fill-ups, the busier one first.</summary>

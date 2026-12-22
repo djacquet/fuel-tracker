@@ -1,6 +1,7 @@
 using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Import;
 using FuelTracker.Domain.Mpg;
+using FuelTracker.Infrastructure.Realtime;
 using FuelTracker.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -9,10 +10,12 @@ namespace FuelTracker.Infrastructure.Import;
 /// <summary>
 /// Validates GasBuddy rows, creates the vehicles and stations they name, inserts the fill-ups
 /// that aren't already stored, and recomputes derived fields for each affected vehicle, all in one transaction.
+/// Publishes each stage on the user's imports channel, and one fill-up change once rows are committed.
 /// </summary>
 public sealed class ImportService(
     FuelTrackerDbContext context,
     FillupRepository fillups,
+    IRealtimePublisher realtime,
     StationRepository stations,
     TimeProvider timeProvider,
     UserRepository users,
@@ -22,11 +25,34 @@ public sealed class ImportService(
 
     public async Task<ImportResult> ImportAsync(string userId, ImportRequest request, CancellationToken cancellationToken)
     {
+        Guid importId = request.ImportId ?? Guid.NewGuid();
+
+        // An import that joins the caller's transaction (the demo seeder's) publishes nothing: the caller decides whether it commits.
+        bool publishes = context.Database.CurrentTransaction is null;
+        try
+        {
+            return await ImportRowsAsync(userId, request, importId, publishes, cancellationToken);
+        }
+        catch (Exception) when (publishes)
+        {
+            await realtime.PublishAsync(userId, RealtimeChannel.Imports, new ImportProgress(importId, ImportStage.Failed));
+            throw;
+        }
+    }
+
+    private async Task<ImportResult> ImportRowsAsync(
+        string userId,
+        ImportRequest request,
+        Guid importId,
+        bool publishes,
+        CancellationToken cancellationToken)
+    {
         if (request.Rows.Count > MaxRows)
         {
             throw new ArgumentException($"An import holds at most {MaxRows} rows.", nameof(request));
         }
 
+        await ProgressAsync(new ImportProgress(importId, ImportStage.Received) { Rows = request.Rows.Count });
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         List<RowIssue> rejected = [];
         List<RowIssue> duplicates = [];
@@ -44,8 +70,10 @@ public sealed class ImportService(
             }
         }
 
+        await ProgressAsync(new ImportProgress(importId, ImportStage.Validated) { Valid = valid.Count, Rejected = rejected.Count });
+
         // Joins the caller's transaction when there is one (the demo seeder's).
-        await using IDbContextTransaction? transaction = context.Database.CurrentTransaction is null
+        await using IDbContextTransaction? transaction = publishes
             ? await context.Database.BeginTransactionAsync(cancellationToken)
             : null;
         await users.EnsureExistsAsync(userId, cancellationToken);
@@ -82,6 +110,8 @@ public sealed class ImportService(
         ILookup<long, Fillup> currentByVehicle = current.ToLookup(f => f.VehicleId);
         StationResolver stationResolver = new(userId, await stations.ListWithMergedAsync(userId, cancellationToken));
         List<string> vehiclesCreated = [];
+        HashSet<long> changedVehicleIds = [];
+        List<Vehicle> newVehicles = [];
         int inserted = 0;
 
         foreach ((long vehicleId, List<NormalizedRow> rows) in rowsForExisting)
@@ -93,6 +123,7 @@ public sealed class ImportService(
                 fillup.VehicleId = vehicleId;
                 vehicleFillups.Add(fillup);
                 context.Fillups.Add(fillup);
+                changedVehicleIds.Add(vehicleId);
                 inserted++;
             }
 
@@ -111,6 +142,7 @@ public sealed class ImportService(
             Vehicle vehicle = NewVehicle(userId, name, mapping?.Type ?? VehicleType.Car, accepted);
             context.Vehicles.Add(vehicle);
             vehiclesCreated.Add(name);
+            newVehicles.Add(vehicle);
 
             List<Fillup> vehicleFillups = [];
             foreach (NormalizedRow row in accepted)
@@ -132,12 +164,34 @@ public sealed class ImportService(
             await transaction.CommitAsync(cancellationToken);
         }
 
-        return new ImportResult(
+        ImportResult importResult = new(
             inserted,
             Sorted(duplicates),
             Sorted(rejected),
             vehiclesCreated,
             stationResolver.Created.Count);
+
+        await ProgressAsync(new ImportProgress(importId, ImportStage.Saved) { Inserted = inserted, Duplicates = duplicates.Count });
+        await ProgressAsync(new ImportProgress(importId, ImportStage.Finished)
+        {
+            Inserted = inserted,
+            Duplicates = duplicates.Count,
+            Rejected = rejected.Count,
+            VehiclesCreated = vehiclesCreated.Count,
+            StationsCreated = stationResolver.Created.Count,
+        });
+        if (publishes && inserted > 0)
+        {
+            await realtime.PublishAsync(
+                userId,
+                RealtimeChannel.Fillups,
+                new FillupChanged(FillupChangeAction.Imported, [.. changedVehicleIds, .. newVehicles.Select(v => v.Id)]));
+        }
+
+        return importResult;
+
+        Task ProgressAsync(ImportProgress progress) =>
+            publishes ? realtime.PublishAsync(userId, RealtimeChannel.Imports, progress) : Task.CompletedTask;
 
         List<NormalizedRow> PlanRows(IEnumerable<Fillup> existing, List<NormalizedRow> rows)
         {

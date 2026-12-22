@@ -24,6 +24,7 @@ public class DemoSeederTests(PostgresFixture database) : IDisposable
         Assert.Equal(13, second.Inserted);
         Assert.Equal(VehicleType.Motorcycle, Assert.Single(await database.VehiclesAsync(User.DemoUserId)).Type);
         Assert.Equal(13, (await database.FillupsAsync(User.DemoUserId)).Count);
+        Assert.Empty(database.Realtime.For(User.DemoUserId));
     }
 
     [Fact]

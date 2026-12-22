@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using FuelTracker.Api.Auth;
+using FuelTracker.Infrastructure.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -27,6 +28,8 @@ public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
     public int? RequestsPerMinute { get; init; }
 
     public StubTurnstile Turnstile { get; } = new();
+
+    public RecordingPublisher Realtime { get; } = new();
 
     /// <summary>A client for the caller. Anonymous callers get a valid demo pass unless <paramref name="withDemoPass"/> is false.</summary>
     public HttpClient CreateClient(string uid, string signInProvider, bool withDemoPass = true)
@@ -87,6 +90,7 @@ public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddHttpClient<TurnstileVerifier>().ConfigurePrimaryHttpMessageHandler(() => Turnstile);
+            services.AddSingleton<IRealtimePublisher>(Realtime);
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 OpenIdConnectConfiguration configuration = new() { Issuer = options.Authority };

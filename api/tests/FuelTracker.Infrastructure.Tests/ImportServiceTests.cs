@@ -1,5 +1,8 @@
 using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Import;
+using FuelTracker.Infrastructure.Import;
+using FuelTracker.Infrastructure.Realtime;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FuelTracker.Infrastructure.Tests;
 
@@ -113,5 +116,88 @@ public class ImportServiceTests(PostgresFixture database)
         await database.ImportAsync(userId, rows, new VehicleMapping("Some other vehicle", null, VehicleType.Motorcycle));
 
         Assert.Equal(VehicleType.Car, Assert.Single(await database.VehiclesAsync(userId)).Type);
+    }
+
+    [Fact]
+    public async Task An_import_publishes_its_stages_then_one_fillup_change()
+    {
+        string userId = Sample.NewUserId();
+        IReadOnlyList<ImportRow> rows = await Sample.ReadRowsAsync();
+        Guid importId = Guid.NewGuid();
+
+        ImportResult result = await ImportAsync(userId, [rows[0] with { Currency = "CAD" }, .. rows.Skip(1)], importId, CancellationToken.None);
+
+        Vehicle vehicle = Assert.Single(await database.VehiclesAsync(userId));
+        IReadOnlyList<Published> published = database.Realtime.For(userId);
+        RealtimeEvent[] stages =
+        [
+            new ImportProgress(importId, ImportStage.Received) { Rows = 13 },
+            new ImportProgress(importId, ImportStage.Validated) { Valid = 12, Rejected = 1 },
+            new ImportProgress(importId, ImportStage.Saved) { Inserted = 12, Duplicates = 0 },
+            new ImportProgress(importId, ImportStage.Finished)
+            {
+                Inserted = 12,
+                Duplicates = 0,
+                Rejected = 1,
+                VehiclesCreated = 1,
+                StationsCreated = result.StationsCreated,
+            },
+        ];
+        Assert.Equal(stages, published.Take(4).Select(p => p.Event));
+        Assert.All(published.Take(4), p => Assert.Equal(RealtimeChannel.Imports, p.Channel));
+        Assert.Equal([0, 0, 12, 12, 12], published.Select(p => p.CommittedFillups));
+
+        Assert.Equal(RealtimeChannel.Fillups, published[4].Channel);
+        FillupChanged changed = Assert.IsType<FillupChanged>(published[4].Event);
+        Assert.Equal((FillupChangeAction.Imported, null), (changed.Action, changed.FillupId));
+        Assert.Equal([vehicle.Id], changed.VehicleIds);
+    }
+
+    [Fact]
+    public async Task A_later_import_names_the_existing_vehicle_and_one_with_nothing_new_sends_no_change()
+    {
+        string userId = Sample.NewUserId();
+        IReadOnlyList<ImportRow> rows = await Sample.ReadRowsAsync();
+        await database.ImportAsync(userId, [.. rows.Take(6)]);
+        Vehicle vehicle = Assert.Single(await database.VehiclesAsync(userId));
+        int published = database.Realtime.For(userId).Count;
+
+        await database.ImportAsync(userId, rows);
+        await database.ImportAsync(userId, rows);
+
+        Published[] events = [.. database.Realtime.For(userId).Skip(published)];
+        Assert.Equal(9, events.Length);
+        FillupChanged changed = Assert.IsType<FillupChanged>(events[4].Event);
+        Assert.Equal([vehicle.Id], changed.VehicleIds);
+        Assert.Equal(new ImportProgress(((ImportProgress)events[5].Event).ImportId, ImportStage.Received) { Rows = 13 }, events[5].Event);
+        Assert.Equal(ImportStage.Finished, Assert.IsType<ImportProgress>(events[8].Event).Stage);
+        Assert.All(events.Skip(5), e => Assert.Equal(RealtimeChannel.Imports, e.Channel));
+    }
+
+    [Fact]
+    public async Task An_import_that_fails_publishes_failed_and_commits_nothing()
+    {
+        string userId = Sample.NewUserId();
+        Guid importId = Guid.NewGuid();
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await ImportAsync(userId, await Sample.ReadRowsAsync(), importId, cancelled.Token));
+
+        IReadOnlyList<Published> published = database.Realtime.For(userId);
+        Assert.Equal(
+            [ImportStage.Received, ImportStage.Validated, ImportStage.Failed],
+            published.Select(p => Assert.IsType<ImportProgress>(p.Event).Stage));
+        Assert.All(published, p => Assert.Equal((importId, 0), (((ImportProgress)p.Event).ImportId, p.CommittedFillups)));
+    }
+
+    private async Task<ImportResult> ImportAsync(string userId, IReadOnlyList<ImportRow> rows, Guid importId, CancellationToken cancellationToken)
+    {
+        await using AsyncServiceScope scope = database.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ImportService>().ImportAsync(
+            userId,
+            new ImportRequest(rows, [new VehicleMapping(Sample.Motorcycle, null, VehicleType.Motorcycle)], importId),
+            cancellationToken);
     }
 }
