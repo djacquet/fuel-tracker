@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using FuelTracker.Api.Endpoints;
+using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Import;
 using FuelTracker.Infrastructure.Import;
+using FuelTracker.Infrastructure.Realtime;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
@@ -21,11 +23,13 @@ public class ImportEndpointTests(DatabaseFixture database)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         HttpClient client = database.CreateClient(DatabaseFixture.NewUid(), "anonymous");
+        int demoEvents = database.Factory.Realtime.For(User.DemoUserId).Count;
 
         HttpResponseMessage response = await client.PostAsJsonAsync(
             "/imports", DatabaseFixture.SampleRequest(database.SampleRows), DatabaseFixture.Json, cancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(demoEvents, database.Factory.Realtime.For(User.DemoUserId).Count);
         FillupResponse[] demo = await DatabaseFixture.ReadAsync<FillupResponse[]>(await client.GetAsync("/fillups", cancellationToken));
         Assert.Equal(DatabaseFixture.SampleRowCount, demo.Length);
     }
@@ -56,6 +60,26 @@ public class ImportEndpointTests(DatabaseFixture database)
         Assert.Empty(first.Rejected);
         Assert.Equal(0, second.Inserted);
         Assert.Equal(DatabaseFixture.SampleRowCount, second.Duplicates.Count);
+    }
+
+    [Fact]
+    public async Task Import_progress_goes_to_the_callers_channel_under_the_clients_import_id()
+    {
+        string uid = DatabaseFixture.NewUid();
+        Guid importId = Guid.NewGuid();
+
+        await DatabaseFixture.ReadAsync<ImportResult>(await database.CreateClient(uid).PostAsJsonAsync(
+            "/imports",
+            DatabaseFixture.SampleRequest(database.SampleRows) with { ImportId = importId },
+            DatabaseFixture.Json,
+            TestContext.Current.CancellationToken));
+
+        IReadOnlyList<Published> published = database.Factory.Realtime.For(uid);
+        Assert.Equal(
+            [ImportStage.Received, ImportStage.Validated, ImportStage.Saved, ImportStage.Finished],
+            published.Take(4).Select(p => Assert.IsType<ImportProgress>(p.Event).Stage));
+        Assert.All(published.Take(4), p => Assert.Equal((RealtimeChannel.Imports, importId), (p.Channel, ((ImportProgress)p.Event).ImportId)));
+        Assert.Equal(FillupChangeAction.Imported, Assert.IsType<FillupChanged>(Assert.Single(published.Skip(4)).Event).Action);
     }
 
     [Theory]
@@ -132,6 +156,7 @@ public class ImportEndpointTests(DatabaseFixture database)
         HttpResponseMessage response = await import;
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(ImportStage.Failed, Assert.IsType<ImportProgress>(database.Factory.Realtime.For(uid)[^1].Event).Stage);
     }
 
     private static async Task WaitForLockWaitAsync(NpgsqlDataSource dataSource, Task import, CancellationToken cancellationToken)

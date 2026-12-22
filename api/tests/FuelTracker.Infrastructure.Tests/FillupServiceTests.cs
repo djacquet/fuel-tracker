@@ -1,6 +1,7 @@
 using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Fillups;
 using FuelTracker.Infrastructure.Fillups;
+using FuelTracker.Infrastructure.Realtime;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FuelTracker.Infrastructure.Tests;
@@ -94,6 +95,52 @@ public class FillupServiceTests(PostgresFixture database)
             Assert.Single(Assert.IsType<FillupWriteResult.Invalid>(noStation).Errors));
         Assert.IsType<FillupWriteResult.NotFound>(await UpdateAsync(userId, long.MaxValue, input));
         Assert.False(await DeleteAsync(userId, long.MaxValue));
+    }
+
+    [Fact]
+    public async Task Each_write_publishes_a_fillup_change_after_it_commits()
+    {
+        string userId = Sample.NewUserId();
+        await database.ImportAsync(userId, await Sample.ReadRowsAsync());
+        IReadOnlyList<Fillup> before = await database.FillupsAsync(userId);
+        Fillup last = before[^1];
+        int published = database.Realtime.For(userId).Count;
+
+        Fillup created = Assert.IsType<FillupWriteResult.Saved>(
+            await CreateAsync(userId, last.VehicleId, Sample.Input(last.Date.AddDays(7), last.Odometer + 150))).Fillup;
+        Assert.IsType<FillupWriteResult.Saved>(await UpdateAsync(userId, created.Id, Sample.InputFrom(created) with { Notes = "Edited" }));
+        Assert.True(await DeleteAsync(userId, created.Id));
+
+        Assert.Equal(
+            [
+                (RealtimeChannel.Fillups, FillupChangeAction.Created, $"{last.VehicleId}", (long?)created.Id, before.Count + 1),
+                (RealtimeChannel.Fillups, FillupChangeAction.Updated, $"{last.VehicleId}", created.Id, before.Count + 1),
+                (RealtimeChannel.Fillups, FillupChangeAction.Deleted, $"{last.VehicleId}", created.Id, before.Count),
+            ],
+            database.Realtime.For(userId).Skip(published).Select(Describe));
+    }
+
+    [Fact]
+    public async Task A_write_that_fails_publishes_nothing()
+    {
+        string userId = Sample.NewUserId();
+        await database.ImportAsync(userId, await Sample.ReadRowsAsync());
+        IReadOnlyList<Fillup> before = await database.FillupsAsync(userId);
+        Fillup middle = before[5];
+        int published = database.Realtime.For(userId).Count;
+
+        Assert.IsType<FillupWriteResult.Invalid>(await CreateAsync(userId, middle.VehicleId, Sample.Input(middle.Date.AddDays(1), before[^1].Odometer + 10)));
+        Assert.IsType<FillupWriteResult.Invalid>(await UpdateAsync(userId, middle.Id, Sample.InputFrom(middle) with { Odometer = before[7].Odometer }));
+        Assert.IsType<FillupWriteResult.NotFound>(await UpdateAsync(userId, long.MaxValue, Sample.InputFrom(middle)));
+        Assert.False(await DeleteAsync(Sample.NewUserId(), middle.Id));
+
+        Assert.Equal(published, database.Realtime.For(userId).Count);
+    }
+
+    private static (RealtimeChannel, FillupChangeAction, string, long?, int) Describe(Published published)
+    {
+        FillupChanged changed = Assert.IsType<FillupChanged>(published.Event);
+        return (published.Channel, changed.Action, string.Join(',', changed.VehicleIds), changed.FillupId, published.CommittedFillups);
     }
 
     private async Task<FillupWriteResult> CreateAsync(string userId, long vehicleId, FillupInput input)

@@ -2,6 +2,7 @@ using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Fillups;
 using FuelTracker.Domain.Import;
 using FuelTracker.Domain.Mpg;
+using FuelTracker.Infrastructure.Realtime;
 using FuelTracker.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -21,7 +22,11 @@ public abstract record FillupWriteResult
 /// Adds, edits and deletes fill-ups by hand, each in one transaction that holds the vehicle's row lock,
 /// and recomputes derived fields over the vehicle's whole history, since an edit changes its neighbors too.
 /// </summary>
-public sealed class FillupService(FuelTrackerDbContext context, FillupRepository fillups, TimeProvider timeProvider)
+public sealed class FillupService(
+    FuelTrackerDbContext context,
+    FillupRepository fillups,
+    IRealtimePublisher realtime,
+    TimeProvider timeProvider)
 {
     public async Task<FillupWriteResult> CreateAsync(string userId, long vehicleId, FillupInput input, CancellationToken cancellationToken)
     {
@@ -46,6 +51,7 @@ public sealed class FillupService(FuelTrackerDbContext context, FillupRepository
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await realtime.PublishAsync(userId, RealtimeChannel.Fillups, new FillupChanged(FillupChangeAction.Created, [vehicleId], fillup.Id));
         return new FillupWriteResult.Saved(fillup);
     }
 
@@ -69,6 +75,7 @@ public sealed class FillupService(FuelTrackerDbContext context, FillupRepository
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await realtime.PublishAsync(userId, RealtimeChannel.Fillups, new FillupChanged(FillupChangeAction.Updated, [fillup.VehicleId], fillup.Id));
         return new FillupWriteResult.Saved(fillup);
     }
 
@@ -87,6 +94,7 @@ public sealed class FillupService(FuelTrackerDbContext context, FillupRepository
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await realtime.PublishAsync(userId, RealtimeChannel.Fillups, new FillupChanged(FillupChangeAction.Deleted, [fillup.VehicleId], id));
         return true;
     }
 

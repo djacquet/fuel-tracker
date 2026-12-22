@@ -1,4 +1,5 @@
 using FuelTracker.Infrastructure;
+using FuelTracker.Infrastructure.Realtime;
 using FuelTracker.Infrastructure.Tests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +16,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17").Build();
     private ServiceProvider? _services;
 
+    public PostgresFixture() => Realtime = new RecordingPublisher(CountFillupsAsync);
+
+    /// <summary>Every event the services published, in order.</summary>
+    public RecordingPublisher Realtime { get; }
+
     public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();
@@ -28,6 +34,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         _services = new ServiceCollection()
             .AddLogging()
             .AddInfrastructure(configuration)
+            .AddSingleton<IRealtimePublisher>(Realtime)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
         await using AsyncServiceScope scope = _services.CreateAsyncScope();
@@ -37,6 +44,13 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>A fresh scope, so each step gets its own DbContext as it would per request.</summary>
     public AsyncServiceScope CreateScope() =>
         (_services ?? throw new InvalidOperationException("The fixture is not initialized.")).CreateAsyncScope();
+
+    private async Task<int> CountFillupsAsync(string userId)
+    {
+        await using AsyncServiceScope scope = CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<FuelTrackerDbContext>().Fillups
+            .CountAsync(f => f.Vehicle!.UserId == userId);
+    }
 
     public async ValueTask DisposeAsync()
     {

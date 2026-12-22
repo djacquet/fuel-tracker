@@ -1,5 +1,6 @@
 using FuelTracker.Domain.Entities;
 using FuelTracker.Domain.Fillups;
+using FuelTracker.Infrastructure.Realtime;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -18,9 +19,11 @@ public abstract record StationMergeResult
 }
 
 /// <summary>Renames, designates and merges the user's stations. A merged station is hidden and cannot be changed.</summary>
-public sealed class StationService(FuelTrackerDbContext context)
+public sealed class StationService(FuelTrackerDbContext context, IRealtimePublisher realtime)
 {
     public const string IntoStationIdField = "intoStationId";
+
+    private static readonly FillupChanged StationsChanged = new(FillupChangeAction.Stations, []);
 
     /// <returns>The updated station, or null when the user has no such station.</returns>
     public async Task<Station?> UpdateAsync(string userId, long id, StationChanges changes, CancellationToken cancellationToken)
@@ -43,6 +46,7 @@ public sealed class StationService(FuelTrackerDbContext context)
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        await realtime.PublishAsync(userId, RealtimeChannel.Fillups, StationsChanged);
         return station;
     }
 
@@ -85,6 +89,7 @@ public sealed class StationService(FuelTrackerDbContext context)
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await realtime.PublishAsync(userId, RealtimeChannel.Fillups, StationsChanged);
         return new StationMergeResult.Merged(into);
     }
 }

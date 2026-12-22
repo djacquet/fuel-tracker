@@ -18,11 +18,13 @@ Content-Type: application/json
 %}
 
 ### 2. Import two fill-ups (the client parses the CSV and sends typed rows)
+# importId is optional: the client makes it so its progress events on /fuel/users/{uid}/imports can be matched.
 POST {{apiHost}}/imports
 Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
+  "importId": "{{$random.uuid}}",
   "rows": [
     {
       "file": "example.csv",
