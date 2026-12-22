@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Fuel Tracker: one-time bootstrap for deploying the AppSync stack from GitHub Actions.
+  Deployed by hand (see README.md). Creates the GitHub OIDC provider, the role the
+  deploy-appsync workflow assumes, and the CloudFormation execution role that holds
+  the resource permissions.
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    Default: djacquet/fuel-tracker
+    Description: owner/name of the repository allowed to deploy.
+  GitHubBranch:
+    Type: String
+    Default: main
+    Description: Branch allowed to deploy.
+  AppStackName:
+    Type: String
+    Default: fuel-events
+    Description: Name of the stack the workflow deploys.
+  CreateGitHubOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Set to false if the account already has the token.actions.githubusercontent.com provider.
+
+Conditions:
+  CreateProvider: !Equals [!Ref CreateGitHubOidcProvider, "true"]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+
+  CloudFormationExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: fuel-cfn-exec
+      Description: Used by CloudFormation to create and update the Fuel Tracker AppSync stack.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: appsync-stack-resources
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AppSyncInThisRegion
+                Effect: Allow
+                Action: appsync:*
+                Resource: !Sub arn:aws:appsync:${AWS::Region}:${AWS::AccountId}:*
+              - Sid: PublisherUser
+                Effect: Allow
+                Action:
+                  - iam:CreateUser
+                  - iam:GetUser
+                  - iam:DeleteUser
+                  - iam:TagUser
+                  - iam:UntagUser
+                  - iam:ListUserTags
+                  - iam:PutUserPolicy
+                  - iam:GetUserPolicy
+                  - iam:DeleteUserPolicy
+                  - iam:ListUserPolicies
+                  - iam:ListAttachedUserPolicies
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:user/fuel-api-publisher
+              - Sid: NoKeysOrPasswords
+                Effect: Deny
+                Action:
+                  - iam:CreateAccessKey
+                  - iam:UpdateAccessKey
+                  - iam:CreateLoginProfile
+                  - iam:UpdateLoginProfile
+                  - iam:AttachUserPolicy
+                  - iam:AddUserToGroup
+                Resource: "*"
+
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: fuel-github-deploy
+      Description: Assumed by the deploy-appsync GitHub Actions workflow on the allowed branch only.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GitHubOidcProvider
+                - !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:ref:refs/heads/${GitHubBranch}
+      Policies:
+        - PolicyName: deploy-app-stack
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AppStackOnly
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:ListChangeSets
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:GetTemplate
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AppStackName}/*
+              - Sid: TemplateChecks
+                Effect: Allow
+                Action:
+                  - cloudformation:ValidateTemplate
+                  - cloudformation:GetTemplateSummary
+                Resource: "*"
+              - Sid: PassExecutionRoleToCloudFormation
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt CloudFormationExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+
+Outputs:
+  GitHubDeployRoleArn:
+    Description: Put this in the repo variable AWS_DEPLOY_ROLE_ARN.
+    Value: !GetAtt GitHubDeployRole.Arn
+  CloudFormationExecutionRoleArn:
+    Description: Pass as --role-arn when deploying template.yaml by hand.
+    Value: !GetAtt CloudFormationExecutionRole.Arn
