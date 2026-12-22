@@ -1,0 +1,97 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Fuel Tracker real-time: AppSync Event API with one namespace. Browsers subscribe with
+  their Firebase ID token (OIDC) to their own /fuel/users/{uid}/... channels; only the API
+  publishes, with the fuel-api-publisher IAM user. Deployed by .github/workflows/deploy-appsync.yml.
+
+Parameters:
+  FirebaseProjectId:
+    Type: String
+    Default: fuel-logbook-c5af3
+    Description: Firebase project whose ID tokens may subscribe.
+
+Resources:
+  EventApi:
+    Type: AWS::AppSync::Api
+    Properties:
+      Name: fuel-events
+      EventConfig:
+        AuthProviders:
+          - AuthType: OPENID_CONNECT
+            OpenIDConnectConfig:
+              Issuer: !Sub https://securetoken.google.com/${FirebaseProjectId}
+              ClientId: !Ref FirebaseProjectId
+          - AuthType: AWS_IAM
+        ConnectionAuthModes:
+          - AuthType: OPENID_CONNECT
+          - AuthType: AWS_IAM
+        DefaultPublishAuthModes:
+          - AuthType: AWS_IAM
+        DefaultSubscribeAuthModes:
+          - AuthType: OPENID_CONNECT
+      Tags:
+        - Key: app
+          Value: fuel-tracker
+
+  FuelNamespace:
+    Type: AWS::AppSync::ChannelNamespace
+    Properties:
+      ApiId: !GetAtt EventApi.ApiId
+      Name: fuel
+      PublishAuthModes:
+        - AuthType: AWS_IAM
+      SubscribeAuthModes:
+        - AuthType: OPENID_CONNECT
+      CodeHandlers: |
+        import { util } from '@aws-appsync/utils';
+
+        function channelParts(ctx) {
+          const parts = ctx.info.channel.path.split('/').filter((part) => part.length > 0);
+          return parts.length > 0 && parts[0] === 'fuel' ? parts.slice(1) : parts;
+        }
+
+        export function onSubscribe(ctx) {
+          const sub = ctx.identity ? ctx.identity.sub : null;
+          const parts = channelParts(ctx);
+          if (!sub || parts.length < 3 || parts[0] !== 'users' || parts[1] !== sub) {
+            util.unauthorized();
+          }
+        }
+
+        export function onPublish(ctx) {
+          if (ctx.identity && ctx.identity.sub) {
+            util.unauthorized();
+          }
+          return ctx.events;
+        }
+      Tags:
+        - Key: app
+          Value: fuel-tracker
+
+  PublisherUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: fuel-api-publisher
+      Policies:
+        - PolicyName: publish-fuel-namespace
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: appsync:EventPublish
+                Resource: !Sub arn:aws:appsync:${AWS::Region}:${AWS::AccountId}:apis/${EventApi.ApiId}/channelNamespace/fuel
+      Tags:
+        - Key: app
+          Value: fuel-tracker
+
+Outputs:
+  ApiId:
+    Value: !GetAtt EventApi.ApiId
+  HttpHost:
+    Description: AppSync__HttpHost for the API and VITE_APPSYNC_HTTP_HOST for the web.
+    Value: !GetAtt EventApi.Dns.Http
+  RealtimeHost:
+    Description: VITE_APPSYNC_REALTIME_HOST for the web.
+    Value: !GetAtt EventApi.Dns.Realtime
+  PublisherUserName:
+    Value: !Ref PublisherUser

@@ -1,0 +1,46 @@
+name: Deploy AppSync
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/appsync/template.yaml"
+      - ".github/workflows/deploy-appsync.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-appsync
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy the stack
+        run: |
+          aws cloudformation deploy \
+            --stack-name fuel-events \
+            --template-file infra/appsync/template.yaml \
+            --role-arn ${{ vars.AWS_CFN_EXEC_ROLE_ARN }} \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset
+
+      - name: Show the outputs
+        run: |
+          aws cloudformation describe-stacks \
+            --stack-name fuel-events \
+            --query "Stacks[0].Outputs" \
+            --output table
