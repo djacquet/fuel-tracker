@@ -170,7 +170,7 @@ No client touches the database or the LLM. The API checks the Firebase token, sc
 |API|ASP.NET Core minimal API (.NET 10) in a container on [Google Cloud Run](https://cloud.google.com/run/pricing)|2 million requests a month; scales to zero when idle. Needs a billing account, so set a $1 budget alert|
 |Database|[Neon](https://neon.com/pricing) serverless PostgreSQL|$0, no card; 1 GB storage and 100 CU-hours a month per project; sleeps after 5 minutes idle|
 |Auth|[Firebase Auth](https://firebase.google.com/docs/auth/limits), Spark plan|$0; anonymous, Google, email/password|
-|Real-time|[AWS AppSync Events](https://aws.amazon.com/appsync/pricing/): one WebSocket namespace, channels per user|New AWS accounts get credits for 6 months; after that, pay per use, about cents a month at demo volume|
+|Real-time|[AWS AppSync Events](https://aws.amazon.com/appsync/pricing/): one WebSocket namespace, channels per user|Built in an existing personal AWS account, so no new-account credits: pay per use ($1.00 per million operations, $0.08 per million connection-minutes), about cents a month at demo volume|
 |Crash and error reporting|[Firebase Crashlytics](https://firebase.google.com/docs/crashlytics/web/get-started): web SDK in React, Flutter plugin in phase 2|Free on mobile. The web SDK is in public preview and needs the Blaze plan (pay as you go, no cost at this volume)|
 |LLM|Claude API with tool use (Anthropic .NET SDK or HttpClient)|Not free: pay per token, protected by a monthly spend limit|
 |Tests|xUnit + Testcontainers (real Postgres), Vitest, React Testing Library, Playwright|Open source|
@@ -184,12 +184,12 @@ No client touches the database or the LLM. The API checks the Firebase token, sc
 
 **Real-time with AppSync Events.** The REST API stays the source of truth. After a write commits, it publishes a small event to AppSync, and every client subscribed to that user's channel refreshes the affected TanStack Query cache. Events in v1:
 
-* `import.progress`: rows validated and inserted, and audit started or finished.
-* `proposal.created`: the import auditor's suggested fixes appear without a reload.
-* `fillup.changed`: a fill-up logged on the phone (phase 2) updates the open web dashboard.
-* `agent.token`: streamed agent answers, so the chat panel types out as the model replies.
+* `import.progress`: the import's stages with their counts: received, validated, saved, finished (or failed). The import is one transaction, so progress is by stage, not by row. Audit started or finished comes with the import auditor (milestone 7).
+* `proposal.created`: the import auditor's suggested fixes appear without a reload (milestone 7).
+* `fillup.changed`: a fill-up created, edited, deleted or imported in one tab, or logged on the phone (phase 2), updates every other open tab. Station edits and merges send it too, with `action: stations`.
+* `agent.token`: streamed agent answers, so the chat panel types out as the model replies (milestone 6).
 
-Clients subscribe to `/users/{uid}/\\\*` with their Firebase ID token through AppSync's OpenID Connect auth, and a subscribe handler rejects any channel whose uid doesn't match the token. The API publishes with a narrowly scoped IAM key kept in Secret Manager. Verify the OIDC and handler setup in a spike before you build on it.
+Clients subscribe to `/fuel/users/{uid}/\\\*` (namespace `fuel`; the API publishes to `.../fillups` and `.../imports`) with their Firebase ID token through AppSync's OpenID Connect auth, and a subscribe handler rejects any channel whose uid doesn't match the token. The API publishes over HTTP, SigV4-signed, with a narrowly scoped IAM key kept in Secret Manager, after its transaction commits; a failed publish is logged and never fails the write. The spike that proved this is in ADR 0010. Demo users never connect, because the demo garage never changes.
 
 If you'd rather show GraphQL, an alternative is an AppSync GraphQL API in front of the C# API through HTTP resolvers, with subscriptions on its mutations. That's more to build, and it duplicates the REST contract.
 
@@ -214,7 +214,7 @@ fuel-tracker/
 The LLM key and database connection string never reach the browser, and the API, not the UI, enforces who can see what.
 
 * **Authorization:** ASP.NET Core JWT bearer auth validates Firebase ID tokens. Every repository method takes the caller's user id; anonymous callers resolve to the demo user and get read-only endpoints. Integration tests prove one user can't read another's rows.
-* **Secrets:** the Claude key and Neon connection string live in Google Secret Manager (free at this volume), mounted into Cloud Run.
+* **Secrets:** the Claude key, Neon connection string and AppSync publisher key live in Google Secret Manager (free at this volume), mounted into Cloud Run.
 * **Abuse:** Cloudflare Turnstile on the landing page, per-uid rate limits in the API (ASP.NET Core rate limiter), and CORS locked to `fuel.jacquets.com`.
 * **Cost:** a monthly spend limit on the LLM account and a $1 budget alert on the Google Cloud billing account. Cap Cloud Run max instances at 2. Demo questions are limited and use a cheap model.
 * **Privacy:** the demo data is anonymized (no real station addresses or exact dates). Your real data stays in your own account, not in the public repo. Settings has a "Delete my data" button that removes all of a user's rows.
@@ -256,6 +256,6 @@ Once the web app ships, a Flutter app for iOS and Android uses the same API, Fir
 
 * \[ ] Confirm with a full-year export that one file holds every vehicle on the account.
 * \[x] Which three vehicles go in the demo, and how far should dates and stations be shifted? A RAV4 and an F-150 derived from a real log, the NC750X, dates shifted 38 days back (ADR 0007).
-* \[ ] Use an existing AWS account (older free tier) or open a new one (6 months of credits)?
-* \[ ] AppSync Events (as designed) or AppSync GraphQL?
+* \[x] Use an existing AWS account (older free tier) or open a new one (6 months of credits)? An existing personal account, separate from any work account (ADR 0010).
+* \[x] AppSync Events (as designed) or AppSync GraphQL? AppSync Events (ADR 0010).
 
