@@ -1,0 +1,62 @@
+# Set firebaseApiKey in http-client.private.env.json (gitignored).
+# Locally the API needs Claude credentials: `ant auth login`, or Anthropic:ApiKey in user-secrets.
+# Each question costs real tokens and counts against the daily quota (demo 10, signed-in 20).
+# The answer streams as server-sent events: status, text, chart, then done or error.
+
+### 1. Create a temporary anonymous user
+POST https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "returnSecureToken": true }
+
+> {%
+  client.global.set("idToken", response.body.idToken);
+%}
+
+### 2. Trade a Turnstile token for a demo pass (the local test key accepts this dummy token)
+POST {{apiHost}}/demo-session
+Authorization: Bearer {{idToken}}
+Content-Type: application/json
+
+{ "turnstileToken": "XXXX.DUMMY.TOKEN.XXXX" }
+
+> {%
+  client.global.set("demoPass", response.body.pass);
+%}
+
+### 3. Ask about the demo garage
+POST {{apiHost}}/agent/ask
+Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{ "question": "How much did I spend on the motorcycle in 2023, and how did its MPG look?" }
+
+### 4. A follow-up, with the earlier exchange as history
+POST {{apiHost}}/agent/ask
+Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "question": "And the year before?",
+  "history": [
+    { "question": "How much did I spend on the motorcycle in 2023?", "answer": "In 2023 you spent **$23.80** on the 2019 Honda NC750X across **2 fill-ups**." }
+  ]
+}
+
+### 5. An empty question: expect 400
+POST {{apiHost}}/agent/ask
+Authorization: Bearer {{idToken}}
+X-Demo-Pass: {{demoPass}}
+Content-Type: application/json
+
+{ "question": "" }
+
+### 6. Delete the temporary user
+POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key={{firebaseApiKey}}
+Content-Type: application/json
+
+{ "idToken": "{{idToken}}" }
