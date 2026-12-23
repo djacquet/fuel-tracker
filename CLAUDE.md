@@ -60,6 +60,9 @@ Fill these in as each piece is created, and keep them current.
 - Deployed health check: `Invoke-WebRequest https://fuel-api-551636354137.us-west1.run.app/health`
 - Migrate job log: `gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="fuel-migrate"' --freshness 1h --order asc --format='value(textPayload)'`
 - Google Cloud: project `fuel-logbook-c5af3` (the Firebase project), region `us-west1`; the API runs with the invoker check off (`--no-invoker-iam-check`, see ADR 0008).
+- AWS (AppSync Events, stack `fuel-events`, `us-west-2`): every command takes `--profile fuel`; the default CLI credentials are another account. Sign in: `aws login --profile fuel --region us-west-2`.
+- Check AppSync auth and channel rules: `node infra/appsync/spike.mjs`
+- Watch a user's real-time events: `$env:FUEL_ID_TOKEN = '<ID token>'; node infra/appsync/listen.mjs`
 
 ## Tooling
 

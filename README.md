@@ -29,6 +29,11 @@ You need Docker, the .NET 10 SDK, Node 24, and a Firebase project with Anonymous
    cd web; npm install; npm run dev
    ```
 
+6. **Real-time (optional, off until configured):** needs the AppSync Event API from `infra/appsync/README.md`.
+   Put its hosts in `web/.env.local` (`VITE_APPSYNC_HTTP_HOST`, `VITE_APPSYNC_REALTIME_HOST`), and the HTTP
+   host and publisher key in the API's user-secrets (`AppSync:HttpHost`, `AppSync:AccessKeyId`,
+   `AppSync:SecretAccessKey`), then restart both apps.
+
 Open http://localhost:5173.
 
 ## Import your fill-ups
@@ -45,6 +50,10 @@ To try it without your own data, use `db/samples/mileage-import.csv`. Demo mode 
 
 A fill-up deleted by hand, or one whose date or odometer was edited, comes back if you import the same GasBuddy file again. See `docs/adr/0009-station-merge-and-hand-edits.md`.
 
+## Real-time
+
+Every open tab of a signed-in user stays current: after a fill-up or station changes, or an import finishes, the API publishes an event to AWS AppSync Events and each tab refetches its lists. While an import runs, the Import page shows its stages (received, validated, saved, finished) with counts. Demo mode never connects, because the demo garage never changes. See `docs/adr/0010-real-time-with-appsync-events.md` and `infra/appsync/README.md`.
+
 ## Tests
 
 ```powershell
@@ -54,11 +63,12 @@ cd web; npm test
 
 ## Deploy
 
-Merging into `main` deploys whatever changed: the API to Google Cloud Run (after running migrations as the `fuel-migrate` job) and the web app to Cloudflare Pages. Both workflows can also be started by hand from the Actions tab. See `docs/adr/0008-first-deploy.md` for the setup.
+Merging into `main` deploys whatever changed: the API to Google Cloud Run (after running migrations as the `fuel-migrate` job), the web app to Cloudflare Pages, and the AppSync Event API to AWS through CloudFormation. Both workflows can also be started by hand from the Actions tab. See `docs/adr/0008-first-deploy.md` for the setup.
 
 - Web: https://fuel.jacquets.com (Cloudflare Pages project `fuel-tracker`)
 - API: https://fuel-api-551636354137.us-west1.run.app (Cloud Run service `fuel-api` in project `fuel-logbook-c5af3`, region `us-west1`)
-- Secrets: `fuel-db-pooled`, `fuel-db-direct`, `turnstile-secret` and `demo-pass-key` in Secret Manager. Connection strings use the .NET key-value form (`Host=...;Database=...`) with no surrounding quotes. After changing a secret, run **Deploy API** again.
+- Real-time: AppSync Event API `fuel-events` in AWS `us-west-2` (stack `fuel-events`, AWS CLI profile `fuel`)
+- Secrets: `fuel-db-pooled`, `fuel-db-direct`, `turnstile-secret`, `demo-pass-key`, `appsync-publisher-key` and `appsync-publisher-secret` in Secret Manager. Connection strings use the .NET key-value form (`Host=...;Database=...`) with no surrounding quotes. After changing a secret, run **Deploy API** again.
 
 To reseed the demo garage in Neon, read the direct connection string from Secret Manager so it never shows on screen:
 
