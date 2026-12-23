@@ -1,9 +1,11 @@
 import type { JSX } from 'react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ImportStages } from '@/import/ImportStages';
 import { IssueTable } from '@/import/IssueTable';
 import type { ImportRow } from '@/lib/api';
 import type { RowProblem } from '@/lib/gasbuddyCsv';
+import type { ImportProgress } from '@/realtime/events';
 
 const previewRowCount = 20;
 
@@ -13,6 +15,8 @@ interface PreviewStepProps {
   isImporting: boolean;
   onBack: () => void;
   onImport: () => void;
+  /** The running import's real-time events; null when real-time is off or not connected. */
+  progress: ImportProgress[] | null;
   rows: ImportRow[];
   unparseable: RowProblem[];
 }
@@ -23,6 +27,7 @@ export function PreviewStep({
   isImporting,
   onBack,
   onImport,
+  progress,
   rows,
   unparseable,
 }: PreviewStepProps): JSX.Element {
@@ -78,6 +83,7 @@ export function PreviewStep({
         description="These rows are not sent. Fix them in the file and import it again; rows already imported are skipped as duplicates."
         issues={unparseable}
       />
+      {isImporting && progress && <ImportStages events={progress} />}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           Import failed: {error}
