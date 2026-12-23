@@ -63,6 +63,9 @@ Fill these in as each piece is created, and keep them current.
 - AWS (AppSync Events, stack `fuel-events`, `us-west-2`): every command takes `--profile fuel`; the default CLI credentials are another account. Sign in: `aws login --profile fuel --region us-west-2`.
 - Check AppSync auth and channel rules: `node infra/appsync/spike.mjs`
 - Watch a user's real-time events: `$env:FUEL_ID_TOKEN = '<ID token>'; node infra/appsync/listen.mjs`
+- Agent key: the user sets it with `Read-Host -MaskInput` into `dotnet user-secrets set "Anthropic:ApiKey"` (local) or the `anthropic-api-key` secret (production); never take it through chat. Check by key name only: `dotnet user-secrets list --project api/src/FuelTracker.Api | ForEach-Object { ($_ -split ' = ')[0] }`
+- Agent example requests: `api/requests/agent.http` (each one is a billed model call)
+- Recent agent runs: `docker compose exec postgres psql -U fuel_tracker -d fuel_tracker -c "select id, model, status, input_tokens, output_tokens, latency_ms, created_at from agent_runs order by id desc limit 10"`
 
 ## Tooling
 

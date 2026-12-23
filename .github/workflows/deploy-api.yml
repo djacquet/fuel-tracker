@@ -81,4 +81,4 @@ jobs:
             --min-instances 0 \
             --max-instances 2 \
             --update-env-vars AppSync__HttpHost=${{ vars.APPSYNC_HTTP_HOST }} \
-            --set-secrets ConnectionStrings__FuelTracker=fuel-db-pooled:latest,Turnstile__SecretKey=turnstile-secret:latest,DemoPass__SigningKey=demo-pass-key:latest,AppSync__AccessKeyId=appsync-publisher-key:latest,AppSync__SecretAccessKey=appsync-publisher-secret:latest
+            --set-secrets ConnectionStrings__FuelTracker=fuel-db-pooled:latest,Turnstile__SecretKey=turnstile-secret:latest,DemoPass__SigningKey=demo-pass-key:latest,AppSync__AccessKeyId=appsync-publisher-key:latest,AppSync__SecretAccessKey=appsync-publisher-secret:latest,Anthropic__ApiKey=anthropic-api-key:latest
