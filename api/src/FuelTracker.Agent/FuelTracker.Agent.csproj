@@ -2,6 +2,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FuelTracker.Domain\FuelTracker.Domain.csproj" />
+    <ProjectReference Include="..\FuelTracker.Infrastructure\FuelTracker.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.25.0" />
   </ItemGroup>
 
 </Project>

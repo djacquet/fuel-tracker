@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FuelTracker.Agent;
 using FuelTracker.Api;
 using FuelTracker.Api.Auth;
 using FuelTracker.Api.Endpoints;
@@ -17,6 +18,7 @@ builder.Services.AddFirebaseAuth(builder.Configuration);
 builder.Services.AddDemoAccess();
 builder.Services.AddPerCallerRateLimit(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddAgent(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
@@ -52,6 +54,7 @@ app.MapVehicleEndpoints();
 app.MapStationEndpoints();
 app.MapFillupEndpoints();
 app.MapImportEndpoints();
+app.MapAgentEndpoints();
 
 app.Run();
 

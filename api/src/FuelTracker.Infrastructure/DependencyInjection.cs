@@ -17,6 +17,7 @@ public static class DependencyInjection
             options.UseNpgsql(configuration.GetConnectionString("FuelTracker")).UseSnakeCaseNamingConvention());
 
         services.AddSingleton(TimeProvider.System);
+        services.AddScoped<AgentRunRepository>();
         services.AddScoped<DemoSeeder>();
         services.AddScoped<FillupRepository>();
         services.AddScoped<FillupService>();

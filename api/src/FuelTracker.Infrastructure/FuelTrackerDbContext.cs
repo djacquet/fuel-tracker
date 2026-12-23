@@ -5,6 +5,8 @@ namespace FuelTracker.Infrastructure;
 
 public class FuelTrackerDbContext(DbContextOptions<FuelTrackerDbContext> options) : DbContext(options)
 {
+    public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
+
     public DbSet<Fillup> Fillups => Set<Fillup>();
 
     public DbSet<Station> Stations => Set<Station>();

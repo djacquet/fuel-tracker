@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using FuelTracker.Agent.Model;
 using FuelTracker.Api.Auth;
 using FuelTracker.Infrastructure.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -30,6 +31,11 @@ public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
     public StubTurnstile Turnstile { get; } = new();
 
     public RecordingPublisher Realtime { get; } = new();
+
+    public ScriptedModelClient Model { get; } = new();
+
+    /// <summary>Extra configuration, e.g. agent limits.</summary>
+    public Dictionary<string, string> Settings { get; init; } = [];
 
     /// <summary>A client for the caller. Anonymous callers get a valid demo pass unless <paramref name="withDemoPass"/> is false.</summary>
     public HttpClient CreateClient(string uid, string signInProvider, bool withDemoPass = true)
@@ -87,10 +93,16 @@ public sealed class FuelTrackerApiFactory : WebApplicationFactory<Program>
             builder.UseSetting("ConnectionStrings:FuelTracker", ConnectionString);
         }
 
+        foreach ((string key, string value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureTestServices(services =>
         {
             services.AddHttpClient<TurnstileVerifier>().ConfigurePrimaryHttpMessageHandler(() => Turnstile);
             services.AddSingleton<IRealtimePublisher>(Realtime);
+            services.AddSingleton<IModelClient>(Model);
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 OpenIdConnectConfiguration configuration = new() { Issuer = options.Authority };

@@ -73,7 +73,7 @@ All data enters through a CSV import that maps GasBuddy's export columns to one 
 |`fillups`|id, vehicle\_id → vehicles, station\_id → stations, date, odometer, gallons, price\_per\_gallon, total\_cost, currency, fuel\_type, is\_full, missed\_previous, gasbuddy\_mpg, notes, mpg\*, miles\_driven\*, cost\_per\_mile\*|
 |`fix\\\_proposals`|id, fillup\_id → fillups, field, old\_value, new\_value, reason, status, decided\_at|
 |`insights`|id, user\_id → users, text, chart\_spec (jsonb), created\_at|
-|`agent\\\_runs`|id, user\_id, question, tool\_calls (jsonb), input\_tokens, output\_tokens, latency\_ms, created\_at|
+|`agent\\\_runs`|id, user\_id, caller\_uid, question, tool\_calls (jsonb), model, status, input\_tokens, output\_tokens, cache\_read\_tokens, latency\_ms, created\_at (ADR 0011)|
 
 Index `fillups (vehicle\\\_id, date)`; every query filters by the caller's user id. The demo garage is an ordinary user row with `is\\\_demo = true`.
 
@@ -148,7 +148,7 @@ The model never does arithmetic over raw rows itself. It calls `aggregate`, so t
 
 **Guardrails**
 
-* Demo users: read-only tools only, 10 questions per session, small max-token budget.
+* Demo users: read-only tools only, 10 questions per day, small max-token budget. Signed-in users: 20 questions per day (ADR 0011).
 * At most 8 tool calls per question, with a 30-second timeout.
 * The system prompt is scoped to fuel and vehicle data and declines anything else.
 * Every run logs the question, tool calls, tokens and latency to `agentRuns` for cost tracking and debugging.
@@ -187,7 +187,7 @@ No client touches the database or the LLM. The API checks the Firebase token, sc
 * `import.progress`: the import's stages with their counts: received, validated, saved, finished (or failed). The import is one transaction, so progress is by stage, not by row. Audit started or finished comes with the import auditor (milestone 7).
 * `proposal.created`: the import auditor's suggested fixes appear without a reload (milestone 7).
 * `fillup.changed`: a fill-up created, edited, deleted or imported in one tab, or logged on the phone (phase 2), updates every other open tab. Station edits and merges send it too, with `action: stations`.
-* `agent.token`: streamed agent answers, so the chat panel types out as the model replies (milestone 6).
+* ~~`agent.token`~~: agent answers stream as server-sent events from `POST /agent/ask` instead, which also works for demo visitors (ADR 0011).
 
 Clients subscribe to `/fuel/users/{uid}/\\\*` (namespace `fuel`; the API publishes to `.../fillups` and `.../imports`) with their Firebase ID token through AppSync's OpenID Connect auth, and a subscribe handler rejects any channel whose uid doesn't match the token. The API publishes over HTTP, SigV4-signed, with a narrowly scoped IAM key kept in Secret Manager, after its transaction commits; a failed publish is logged and never fails the write. The spike that proved this is in ADR 0010. Demo users never connect, because the demo garage never changes.
 
