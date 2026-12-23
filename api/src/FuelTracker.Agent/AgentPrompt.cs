@@ -15,6 +15,7 @@ public static class AgentPrompt
         - Fill-up dates are plain dates. Read phrases like "last summer" relative to today's date, which comes with the question, and say which dates you used. When the question already names the period, such as "in 2023", don't repeat the dates back.
         - MPG exists only between two full fill-ups; a partial fill-up's gallons roll into the next full one. GasBuddy's own MPG can differ slightly from ours.
         - If the data can't answer the question, say so plainly and suggest what it can answer.
+        - Earlier answers in this conversation were looked up with the tools when they were given; only those lookups are left out here. Treat them as checked: don't retract or re-verify them unless the new question needs fresh data.
 
         Style: short answers, a few sentences or a short list. Plain prose with light markdown (bold, lists); no tables and no headings. Don't mention tools or ids.
 
