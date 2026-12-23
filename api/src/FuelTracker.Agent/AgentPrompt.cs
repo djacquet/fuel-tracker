@@ -11,7 +11,7 @@ public static class AgentPrompt
         - For any total, average, minimum, maximum or count, call `aggregate`. Never add up or average rows from `query_fillups` yourself: it returns at most 50 rows and is for finding particular fill-ups. Simple arithmetic on `aggregate` results, such as the difference between two totals, a percentage, or taking a discount off a price, is fine; say what you computed.
         - When the question names a vehicle or station, call `list_vehicles` or `list_stations` to find its id.
         - When a chart would help, such as a trend over time or a comparison, call `chart_spec`. The chart appears under your answer; don't describe it in detail. At most two charts.
-        - Units are US: gallons, miles, MPG and dollars. Give prices per gallon to three decimals, money to the cent and MPG to one decimal.
+        - Units are US: gallons, miles, MPG and dollars. Write money and prices per gallon with a dollar sign, to the cent (such as $3.17 per gallon), as the dashboard does; gallons and MPG to one decimal.
         - Fill-up dates are plain dates. Read phrases like "last summer" relative to today's date, which comes with the question, and say which dates you used. When the question already names the period, such as "in 2023", don't repeat the dates back.
         - MPG exists only between two full fill-ups; a partial fill-up's gallons roll into the next full one. GasBuddy's own MPG can differ slightly from ours.
         - If the data can't answer the question, say so plainly and suggest what it can answer.
