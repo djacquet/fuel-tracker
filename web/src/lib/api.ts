@@ -223,6 +223,40 @@ function currentDemoPass(): string | null {
   return user?.isAnonymous ? getDemoPass(user.uid) : null;
 }
 
+/**
+ * Posts with the demo pass, since the agent lets demo visitors ask, and returns the response unread so the
+ * caller can stream it. `messages` gives the message for a status whose response carries no problem title.
+ */
+export async function postForStream(
+  path: string,
+  body: unknown,
+  signal: AbortSignal,
+  messages: Partial<Record<number, string>> = {},
+): Promise<Response> {
+  const demoPass = currentDemoPass();
+  const response = await fetch(new URL(path, env.VITE_API_BASE_URL), {
+    body: JSON.stringify(body),
+    headers: {
+      ...(await authHeaders()),
+      ...(demoPass && { 'X-Demo-Pass': demoPass }),
+      Accept: 'text/event-stream',
+      'Content-Type': 'application/json',
+    },
+    method: 'POST',
+    signal,
+  });
+  if (!response.ok) {
+    if (response.status === 403 && demoPass) {
+      clearDemoPass(demoPass);
+    }
+
+    const problem = await readProblem(response, `POST ${path}`, messages[response.status]);
+    throw new ApiError(problem.message, response.status, problem.fieldErrors);
+  }
+
+  return response;
+}
+
 export function wakeApi(): void {
   void fetch(new URL('/health', env.VITE_API_BASE_URL)).catch(() => {});
 }
@@ -284,8 +318,8 @@ interface Problem {
   message: string;
 }
 
-async function readProblem(response: Response, request: string): Promise<Problem> {
-  const fallback = { fieldErrors: {}, message: `${request} failed with status ${response.status}` };
+async function readProblem(response: Response, request: string, fallbackMessage?: string): Promise<Problem> {
+  const fallback = { fieldErrors: {}, message: fallbackMessage ?? `${request} failed with status ${response.status}` };
   try {
     const problem = problemSchema.safeParse(await response.json());
     if (!problem.success) {

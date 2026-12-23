@@ -56,13 +56,45 @@ export interface FetchCall {
   path: string;
 }
 
+interface StubResponse {
+  body?: unknown;
+  status?: number;
+  /** A text/event-stream body sent chunk by chunk; the stream pauses at a promise until it settles. */
+  stream?: (string | Promise<void>)[];
+  wait?: Promise<void>;
+}
+
+/** One server-sent event, as the agent endpoint writes it. */
+export function sse(type: string, data: object): string {
+  return `event: ${type}\ndata: ${JSON.stringify({ ...data, type })}\n\n`;
+}
+
+function eventStream(items: (string | Promise<void>)[]): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for (const item of items) {
+          if (typeof item === 'string') {
+            controller.enqueue(encoder.encode(item));
+          } else {
+            await item;
+          }
+        }
+
+        controller.close();
+      } catch {
+        // The reader cancelled the stream.
+      }
+    },
+  });
+}
+
 /**
  * Replaces fetch with canned JSON responses keyed by "METHOD /path", and records each call.
  * A response with `wait` is held back until that promise settles.
  */
-export function stubApi(
-  responses: Record<string, { status?: number; body: unknown; wait?: Promise<void> }>,
-): FetchCall[] {
+export function stubApi(responses: Record<string, StubResponse>): FetchCall[] {
   const calls: FetchCall[] = [];
   vi.stubGlobal(
     'fetch',
@@ -76,6 +108,10 @@ export function stubApi(
       }
 
       await response.wait;
+      if (response.stream) {
+        return new Response(eventStream(response.stream), { headers: { 'Content-Type': 'text/event-stream' } });
+      }
+
       if (response.status === 204) {
         return new Response(null, { status: 204 });
       }

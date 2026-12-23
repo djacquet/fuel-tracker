@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import { AskButton } from '@/agent/AskButton';
 import { useAuth } from '@/auth/useAuth';
 import { DemoBanner } from '@/components/DemoBanner';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ export function AppPage({ actions, children, title, wide = false }: AppPageProps
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <div className="flex items-center gap-3">
           {actions}
+          <AskButton />
           <ThemeSwitch />
           <Button variant="outline" onClick={() => void signOut()}>
             Sign out
