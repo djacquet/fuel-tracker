@@ -34,6 +34,17 @@ You need Docker, the .NET 10 SDK, Node 24, and a Firebase project with Anonymous
    host and publisher key in the API's user-secrets (`AppSync:HttpHost`, `AppSync:AccessKeyId`,
    `AppSync:SecretAccessKey`), then restart both apps.
 
+7. **Ask (optional):** needs a Claude API key from the Claude Console (platform.claude.com). Store it in the
+   API's user-secrets without it showing on screen, then restart the API:
+
+   ```powershell
+   $key = Read-Host -MaskInput 'Anthropic API key'
+   dotnet user-secrets set "Anthropic:ApiKey" $key --project api/src/FuelTracker.Api
+   Remove-Variable key
+   ```
+
+   In development the API also accepts `ANTHROPIC_API_KEY` or an `ant auth login` sign-in instead.
+
 Open http://localhost:5173.
 
 ## Import your fill-ups
@@ -54,6 +65,12 @@ A fill-up deleted by hand, or one whose date or odometer was edited, comes back 
 
 Every open tab of a signed-in user stays current: after a fill-up or station changes, or an import finishes, the API publishes an event to AWS AppSync Events and each tab refetches its lists. While an import runs, the Import page shows its stages (received, validated, saved, finished) with counts. Demo mode never connects, because the demo garage never changes. See `docs/adr/0010-real-time-with-appsync-events.md` and `infra/appsync/README.md`.
 
+## Ask
+
+Choose **Ask** on any page to ask a question about your fill-ups in plain English, such as "How much did I spend on fuel in the last 12 months?" or "Does paying more per gallon get me better MPG?". The API runs Claude with read-only tools over your own garage: it looks up vehicles and stations and leaves the arithmetic to an `aggregate` tool, so the numbers match the dashboard. Answers stream in as they are written, can include a dashboard chart, and follow-up questions keep the last six exchanges as context. The agent changes nothing.
+
+Signed-in users get Claude Sonnet 5.5 and 20 questions a day; demo mode uses Claude Haiku 5.5 with 10 questions per demo session. Each question is logged to the `agent_runs` table with its model, tool calls, tokens and latency; the answer text is not kept. Without an API key the Ask button still shows, and the API answers that the assistant is unavailable. See `docs/adr/0011-agent-ask-mode.md`.
+
 ## Tests
 
 ```powershell
@@ -68,7 +85,7 @@ Merging into `main` deploys whatever changed: the API to Google Cloud Run (after
 - Web: https://fuel.jacquets.com (Cloudflare Pages project `fuel-tracker`)
 - API: https://fuel-api-551636354137.us-west1.run.app (Cloud Run service `fuel-api` in project `fuel-logbook-c5af3`, region `us-west1`)
 - Real-time: AppSync Event API `fuel-events` in AWS `us-west-2` (stack `fuel-events`, AWS CLI profile `fuel`)
-- Secrets: `fuel-db-pooled`, `fuel-db-direct`, `turnstile-secret`, `demo-pass-key`, `appsync-publisher-key` and `appsync-publisher-secret` in Secret Manager. Connection strings use the .NET key-value form (`Host=...;Database=...`) with no surrounding quotes. After changing a secret, run **Deploy API** again.
+- Secrets: `fuel-db-pooled`, `fuel-db-direct`, `turnstile-secret`, `demo-pass-key`, `appsync-publisher-key`, `appsync-publisher-secret` and `anthropic-api-key` in Secret Manager. Connection strings use the .NET key-value form (`Host=...;Database=...`) with no surrounding quotes. After changing a secret, run **Deploy API** again.
 
 To reseed the demo garage in Neon, read the direct connection string from Secret Manager so it never shows on screen:
 
