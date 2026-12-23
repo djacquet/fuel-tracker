@@ -96,6 +96,8 @@ export interface VehicleMapping {
 }
 
 export interface ImportRequest {
+  /** Made by the client so it can match the import's progress events; the server makes one if it is missing. */
+  importId?: string;
   rows: ImportRow[];
   vehicles: VehicleMapping[];
 }

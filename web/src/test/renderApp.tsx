@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import { AuthContext, type AuthContextValue, type AuthUser } from '@/auth/AuthContext';
+import { RealtimeContext, type RealtimeContextValue } from '@/realtime/RealtimeContext';
 import { ThemeContext } from '@/theme/ThemeContext';
 
 export const signedInUser: AuthUser = { displayName: 'Pat', isAnonymous: false, uid: 'user-1' };
@@ -12,10 +13,12 @@ export const demoUser: AuthUser = { displayName: null, isAnonymous: true, uid: '
 interface RenderOptions {
   auth?: Partial<AuthContextValue>;
   path: string;
+  /** Leave out for real-time off. */
+  realtime?: RealtimeContextValue;
   routes: Record<string, ReactElement>;
 }
 
-export function renderApp({ auth = {}, path, routes }: RenderOptions): void {
+export function renderApp({ auth = {}, path, realtime, routes }: RenderOptions): QueryClient {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const value: AuthContextValue = {
     isLoading: false,
@@ -30,17 +33,21 @@ export function renderApp({ auth = {}, path, routes }: RenderOptions): void {
     <ThemeContext value={{ setTheme: vi.fn(), theme: 'system' }}>
       <QueryClientProvider client={queryClient}>
         <AuthContext value={value}>
-          <MemoryRouter initialEntries={[path]}>
-            <Routes>
-              {Object.entries(routes).map(([routePath, element]) => (
-                <Route key={routePath} path={routePath} element={element} />
-              ))}
-            </Routes>
-          </MemoryRouter>
+          <RealtimeContext value={realtime ?? null}>
+            <MemoryRouter initialEntries={[path]}>
+              <Routes>
+                {Object.entries(routes).map(([routePath, element]) => (
+                  <Route key={routePath} path={routePath} element={element} />
+                ))}
+              </Routes>
+            </MemoryRouter>
+          </RealtimeContext>
         </AuthContext>
       </QueryClientProvider>
     </ThemeContext>,
   );
+
+  return queryClient;
 }
 
 export interface FetchCall {
@@ -49,8 +56,13 @@ export interface FetchCall {
   path: string;
 }
 
-/** Replaces fetch with canned JSON responses keyed by "METHOD /path", and records each call. */
-export function stubApi(responses: Record<string, { status?: number; body: unknown }>): FetchCall[] {
+/**
+ * Replaces fetch with canned JSON responses keyed by "METHOD /path", and records each call.
+ * A response with `wait` is held back until that promise settles.
+ */
+export function stubApi(
+  responses: Record<string, { status?: number; body: unknown; wait?: Promise<void> }>,
+): FetchCall[] {
   const calls: FetchCall[] = [];
   vi.stubGlobal(
     'fetch',
@@ -63,6 +75,7 @@ export function stubApi(responses: Record<string, { status?: number; body: unkno
         return new Response(null, { status: 404 });
       }
 
+      await response.wait;
       if (response.status === 204) {
         return new Response(null, { status: 204 });
       }

@@ -11,7 +11,8 @@ import { defaultChoices, toMapping, type VehicleChoice } from '@/import/vehicleC
 import { VehiclesStep } from '@/import/VehiclesStep';
 import { postImport } from '@/lib/api';
 import { flagRows, readGasBuddyFile, type ParsedFile } from '@/lib/gasbuddyCsv';
-import { fillupsKey, useVehicles, vehiclesKey } from '@/lib/queries';
+import { fillupsKey, stationsKey, useVehicles, vehiclesKey } from '@/lib/queries';
+import { useRealtime } from '@/realtime/useRealtime';
 
 type Step = 'upload' | 'vehicles' | 'preview' | 'result';
 
@@ -26,9 +27,11 @@ export function Import(): JSX.Element {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const vehicles = useVehicles();
+  const realtime = useRealtime();
   const [step, setStep] = useState<Step>('upload');
   const [files, setFiles] = useState<ParsedFile[]>([]);
   const [choices, setChoices] = useState<VehicleChoice[]>([]);
+  const [importId, setImportId] = useState<string | null>(null);
   const importer = useMutation({
     mutationFn: postImport,
     onSuccess: async () => {
@@ -36,9 +39,12 @@ export function Import(): JSX.Element {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [vehiclesKey] }),
         queryClient.invalidateQueries({ queryKey: [fillupsKey] }),
+        queryClient.invalidateQueries({ queryKey: [stationsKey] }),
       ]);
     },
   });
+  /** Null shows today's plain "Importing…": real-time is off or not connected, and no events have come in. */
+  const progress = (importId ? realtime.imports.get(importId) : undefined) ?? (realtime.isConnected ? [] : null);
 
   const rows = useMemo(() => files.flatMap((file) => file.rows), [files]);
   const unparseable = useMemo(() => files.flatMap((file) => file.unparseable), [files]);
@@ -64,6 +70,12 @@ export function Import(): JSX.Element {
     setFiles([]);
     setChoices([]);
     setStep('upload');
+  }
+
+  function startImport(): void {
+    const id = crypto.randomUUID();
+    setImportId(id);
+    importer.mutate({ importId: id, rows, vehicles: choices.map(toMapping) });
   }
 
   const stepIndex = steps.findIndex((s) => s.id === step);
@@ -125,7 +137,8 @@ export function Import(): JSX.Element {
               flagged={flagged}
               isImporting={importer.isPending}
               onBack={() => setStep('vehicles')}
-              onImport={() => importer.mutate({ rows, vehicles: choices.map(toMapping) })}
+              onImport={startImport}
+              progress={progress}
               rows={rows}
               unparseable={unparseable}
             />
