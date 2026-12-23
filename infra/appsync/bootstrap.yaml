@@ -8,8 +8,11 @@ Description: >
 Parameters:
   GitHubRepository:
     Type: String
-    Default: djacquet/fuel-tracker
-    Description: owner/name of the repository allowed to deploy.
+    Default: djacquet@29554380/fuel-tracker@1491864232
+    Description: >
+      Repository allowed to deploy, as it appears in the OIDC sub claim. This repo uses
+      immutable subjects (owner@ownerId/name@repoId); see
+      gh api repos/OWNER/REPO/actions/oidc/customization/sub.
   GitHubBranch:
     Type: String
     Default: main
